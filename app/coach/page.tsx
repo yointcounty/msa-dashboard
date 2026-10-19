@@ -145,7 +145,7 @@ export default function CoachPortal() {
       email: profile.email || auth.user.email || "",
     });
     setAuthorized(true);
-    const [{ data: skaterRows, error: skaterError }, { data: familyRows, error: familyError }, { data: coachRows, error: coachError }] = await Promise.all([
+    const [{ data: skaterRows, error: skaterError }, { data: familyRows, error: familyError }, { data: coachRows, error: coachError }, { data: familyLinks, error: familyLinkError }] = await Promise.all([
       supabase
         .from("skaters")
         .select("id,name,parent_user_id")
@@ -161,13 +161,14 @@ export default function CoachPortal() {
         .select("id,parent_name,email")
         .eq("role", "coach")
         .order("parent_name"),
+      supabase.from("family_skater_links").select("parent_user_id,skater_id"),
     ]);
-    if (skaterError || familyError || coachError) {
+    if (skaterError || familyError || coachError || familyLinkError) {
       setSkaters([]);
       setFamilies([]);
       setCoachTeam([]);
       setMessage(
-        skaterError?.message || familyError?.message || coachError?.message ||
+        skaterError?.message || familyError?.message || coachError?.message || familyLinkError?.message ||
           "Coach records could not be loaded. Refresh and try again.",
       );
       return;
@@ -179,9 +180,13 @@ export default function CoachPortal() {
       profiles: profileById.get(skater.parent_user_id) || null,
     }));
     setSkaters(list);
+    const linkedSkaterByParent = new Map(
+      (familyLinks || []).map((link) => [link.parent_user_id, link.skater_id]),
+    );
     const nextFamilies = familyProfiles.map((family) => ({
       ...family,
-      skater: list.find((item) => item.parent_user_id === family.id) || null,
+      skater: list.find((item) => item.id === linkedSkaterByParent.get(family.id)) ||
+        list.find((item) => item.parent_user_id === family.id) || null,
     }));
     setFamilies(nextFamilies);
     setCoachTeam((coachRows || []) as CoachProfile[]);

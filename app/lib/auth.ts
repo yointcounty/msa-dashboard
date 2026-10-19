@@ -75,7 +75,8 @@ export async function getAccount(): Promise<ParentAccount | null> {
   if (!authData.user) return null;
   const [{ data: profile }, { data: skater }] = await Promise.all([
     supabase.from('profiles').select('parent_name, email, role').eq('id', authData.user.id).single(),
-    supabase.from('skaters').select('id, name').eq('parent_user_id', authData.user.id).limit(1).maybeSingle(),
+    // Resolve a shared skater while keeping each parent's own profile and credentials.
+    supabase.rpc('get_family_skater').maybeSingle<{ id: string; name: string }>(),
   ]);
   if (!profile || profile.role !== 'family' || !skater) return null;
   return {
