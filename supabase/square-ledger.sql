@@ -77,7 +77,7 @@ begin
    update private.msa_square_credit_accounts set expected_version=r.version+1 where skater_id=a.skater_id;
   end if;
   insert into public.session_credit_sync_status values(a.skater_id,now(),case when a.warning<>'' then 'partial' else 'active' end,
-    case when a.warning<>'' then a.warning else 'Square purchases and supported one-time appointments refresh every 15 minutes. Recurring appointments are not available from Square.' end)
+    case when a.warning<>'' then a.warning else 'Square purchases and supported one-time appointments refresh once daily. Recurring appointments are not available from Square.' end)
   on conflict(skater_id) do update set checked_at=excluded.checked_at,state=excluded.state,message=excluded.message;
   return jsonb_build_object('status','synced','changed',new_id is not null);
  elsif p_action='sources' then

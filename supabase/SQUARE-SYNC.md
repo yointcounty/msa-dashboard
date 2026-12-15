@@ -1,6 +1,6 @@
 # MSA Square credit synchronization
 
-The production Supabase job `msa-square-credit-sync` runs at :00, :15, :30 and :45 each hour. It runs without a browser, using encrypted Square OAuth credentials in Supabase Vault. The portal checks its saved credit summary every minute while visible. Existing design, profiles, progress and media are unchanged.
+The production Supabase job `msa-square-credit-sync` runs once daily at 11:00 UTC (6:00 AM Miami standard time, 7:00 AM during daylight saving time). It runs without a browser, using encrypted Square OAuth credentials in Supabase Vault. The portal checks its saved credit summary every minute while visible; these screen checks do not contact Square. Existing design, profiles, progress and media are unchanged.
 
 ## Coverage and limitations
 
@@ -18,7 +18,7 @@ Credentials, account mappings, booking sources, opening order IDs and run histor
 
 The `msa-square-sync` function authenticates the internal scheduler using a random Vault-held secret and rejects other callers. OAuth callbacks validate an expiring single-use state and PKCE verifier. Access/refresh tokens never go to the browser or repository. Refresh tokens rotate automatically when the access token has under seven days remaining. Revocation or prolonged outages can still require reconnecting.
 
-Successful runs update `session_credit_sync_status`; unchanged balances do not generate redundant history revisions. The interface warns when the last check is over 30 minutes old. Detailed failures are retained in `private.msa_square_sync_runs`. No browser sign-in automation is used.
+Successful runs update `session_credit_sync_status`; unchanged balances do not generate redundant history revisions. The interface warns when the last check is over 36 hours old. Detailed failures are retained in `private.msa_square_sync_runs`. No browser sign-in automation is used. The connection is read-only and cannot create customer charges.
 
 Run the calculation tests from the repository root:
 

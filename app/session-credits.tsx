@@ -50,7 +50,7 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
         const { data } = await supabase.from("session_credit_sync_status").select("checked_at,state,message").eq("skater_id", skaterId).maybeSingle();
         if (!active) return;
         setSyncStatus(data);
-        setSyncDelayed(!!data && Date.now() - Date.parse(data.checked_at) > 30 * 60_000);
+        setSyncDelayed(!!data && Date.now() - Date.parse(data.checked_at) > 36 * 60 * 60_000);
         if (headCoach) {
           const result = await supabase.from("session_credit_sync_reviews").select("source_key,reason").eq("skater_id", skaterId).order("last_seen_at", { ascending: false }).limit(20);
           if (active) setSyncReviews(result.data || []);
@@ -141,7 +141,7 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
           <div><b>{revision.reserved}</b><span>already reserved</span></div>
         </div> : <p className="credit-review">Balance needs coach review</p>}
         <p>{revision?.parent_note || "Your coach will confirm your purchased session credits here."}</p>
-        <p className="credit-asof">{syncStatus ? `Square checks every 15 minutes · Last checked ${new Date(syncStatus.checked_at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET` : "Coach-reviewed balance. Automatic Square updates are not enabled for this skater."}</p>
+        <p className="credit-asof">{syncStatus ? `Square checks once daily · Last checked ${new Date(syncStatus.checked_at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET` : "Coach-reviewed balance. Automatic Square updates are not enabled for this skater."}</p>
         {syncStatus && <p className="credit-policy">{syncDelayed ? "Square updates are delayed. Your last saved balance is shown; contact your coach before relying on it." : syncStatus.message}</p>}
         <p className="credit-policy">Canceled sessions do not use credits. Reserved sessions are not deducted again when completed.</p>
         {coaching && privateReason && <details className="credit-reconciliation"><summary>Head coach reconciliation notes</summary><p>{privateReason}</p></details>}
