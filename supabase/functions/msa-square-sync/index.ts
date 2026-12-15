@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.1";
-import {purchaseCredits,reconcile} from './square-credit-core.ts';
+import {purchaseCredits,reconcile,isCanceled} from './square-credit-core.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 async function rpc(name:string,action:string,payload:Record<string,unknown>={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Storage '+error.code);return data;}
 const job=(a:string,p:Record<string,unknown>={})=>rpc('msa_square_server_job',a,p);
@@ -78,6 +78,18 @@ Deno.serve(async(req:Request)=>{
    const result=reconcile(account,allBookings as any[],owned.reduce((sum,g)=>sum+g.credits,0),Date.now());
    for(const item of result.review){await ledger('review',{key:`booking:${item.key}`,skater_id:account.skater_id,reason:item.reason});reviews++;}
    const committed=await ledger('commit',{skater_id:account.skater_id,expected_version:account.expected_version,available:result.available,reserved:result.reserved,grants:owned,sources:result.sources});
+   if(committed.status==='synced'){
+    const rows=result.sources.filter((s:any)=>!isCanceled(s.status)).map((s:any)=>{
+     const b=allBookings.find((b:any)=>b.id===s.id) as any;
+     if(!b)return null;
+     const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(b.start_at));
+     const part=(name:string)=>parts.find(p=>p.type===name)!.value;
+     return {booking_id:b.id,starts_at:b.start_at,session_date:`${part('year')}-${part('month')}-${part('day')}`,state:s.status==='reserved'?'reserved':'used'};
+    }).filter(Boolean);
+    const canceled=allBookings.filter((b:any)=>b.customer_id===account.customer_id&&isCanceled(b.status)).map((b:any)=>b.id);
+    const {error}=await db.rpc('msa_square_server_activity',{p_skater_id:account.skater_id,p_rows:rows,p_canceled:canceled});
+    if(error)throw new Error('Activity storage '+error.code);
+   }
    if(committed.changed)changes++;
   }
   const summary={locations:locations.length,invoices:invoices.length,catalog:catalog.length,bookings:currentBookings.length,changes,reviews};

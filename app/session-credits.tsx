@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
+import { activityDate, creditActivityPeriod, visibleCreditActivity, type CreditActivity } from "./lib/credit-activity";
 import "./session-credits.css";
 
 type CreditRevision = {
@@ -39,6 +40,10 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
   const [editing, setEditing] = useState(false);
   const [editingVersion, setEditingVersion] = useState(0);
   const [syncDelayed, setSyncDelayed] = useState(false);
+  const [activity, setActivity] = useState<CreditActivity[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [activityError, setActivityError] = useState(false);
+  const [activityPeriod, setActivityPeriod] = useState(() => creditActivityPeriod(new Date()));
 
   useEffect(() => {
     let active = true;
@@ -51,6 +56,14 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
         if (!active) return;
         setSyncStatus(data);
         setSyncDelayed(!!data && Date.now() - Date.parse(data.checked_at) > 36 * 60 * 60_000);
+        const activityResult = await supabase.from("session_credit_activity")
+          .select("booking_id,session_date,starts_at,state,credits,source,description,verified_at")
+          .eq("skater_id", skaterId).gte("session_date", creditActivityPeriod(new Date()).monthStart)
+          .lte("session_date", creditActivityPeriod(new Date()).through).order("session_date", { ascending: false });
+        if (!active) return;
+        setActivityPeriod(creditActivityPeriod(new Date()));
+        setActivityError(!!activityResult.error); setActivityLoading(false);
+        if (!activityResult.error) setActivity(activityResult.data || []);
         if (headCoach) {
           const result = await supabase.from("session_credit_sync_reviews").select("source_key,reason").eq("skater_id", skaterId).order("last_seen_at", { ascending: false }).limit(20);
           if (active) setSyncReviews(result.data || []);
@@ -131,6 +144,7 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
     finally { setBusy(false); }
   }
 
+  const activityLists = visibleCreditActivity(activity, activityPeriod);
   return (
     <section className={`dash-card session-credit-card${coaching ? " session-credit-coach" : ""}`} aria-label="Session credits">
       <small>YOUR SESSION CREDITS</small>
@@ -144,6 +158,23 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
         <p className="credit-asof">{syncStatus ? `Square checks once daily · Last checked ${new Date(syncStatus.checked_at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET` : "Coach-reviewed balance. Automatic Square updates are not enabled for this skater."}</p>
         {syncStatus && <p className="credit-policy">{syncDelayed ? "Square updates are delayed. Your last saved balance is shown; contact your coach before relying on it." : syncStatus.message}</p>}
         <p className="credit-policy">Canceled sessions do not use credits. Reserved sessions are not deducted again when completed.</p>
+        {activityLoading ? <p role="status">Loading session dates…</p> : activityError ? <p role="alert">Session dates could not be loaded. Your saved balance is unchanged. <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry session dates</button></p> : <>
+          <details className="credit-history" open>
+            <summary>Credits used this month{activityLists.used.length > 0 ? ` · ${activityLists.used.reduce((sum, row) => sum + row.credits, 0)} verified` : ""}</summary>
+            <div>{activityLists.used.length > 0 ? activityLists.used.map((row) => <p key={row.booking_id}>
+              <b>{activityDate(row)}</b><br />{row.credits} {row.credits === 1 ? "credit" : "credits"} used · {row.description}
+              {row.source === "coach_review" && <><br /><small>Coach-confirmed {reviewedDate(row.verified_at)}</small></>}
+            </p>) : <p>No verified credit-use records for this month.</p>}</div>
+          </details>
+          <details className="credit-history" open>
+            <summary>Reserved dates · next 3 months</summary>
+            <div>{activityLists.reserved.length > 0 ? activityLists.reserved.map((row) => <p key={row.booking_id}>
+              <b>{activityDate(row)}</b><br />{row.credits} {row.credits === 1 ? "credit" : "credits"} reserved · {row.description}
+              {row.source === "coach_review" && <><br /><small>Coach-confirmed {reviewedDate(row.verified_at)}</small></>}
+            </p>) : <p>No confirmed reserved dates on record in the next three months.</p>}</div>
+          </details>
+          <p className="credit-policy">Verified records only. Canceled sessions are excluded. Coach-confirmed recurring dates are saved snapshots; later changes need coach review because Square does not send recurring appointments.</p>
+        </>}
         {coaching && privateReason && <details className="credit-reconciliation"><summary>Head coach reconciliation notes</summary><p>{privateReason}</p></details>}
         {coaching && headCoach && syncReviews.length > 0 && <details className="credit-history"><summary>Square items needing review ({syncReviews.length})</summary><div>{syncReviews.map((item) => <p key={item.source_key}>{item.reason}</p>)}</div></details>}
         {coaching && headCoach && <details className="credit-editor" onToggle={(event) => {

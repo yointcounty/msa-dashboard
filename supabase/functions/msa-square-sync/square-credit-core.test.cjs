@@ -31,5 +31,19 @@ check('unknown membership not guessed',()=>assert.equal(purchaseCredits({line_it
 check('fee is not tuition',()=>assert.equal(purchaseCredits({line_items:[{name:'Community support fee',quantity:'1'}]}),null));
 check('invalid package quantity rejected',()=>assert.equal(purchaseCredits({line_items:[{catalog_object_id:'HBROVNNJDQOLC7XOYV7FYO5U',quantity:'1.5'}]}),null));
 check('discounted package needs review instead of guessing',()=>assert.equal(purchaseCredits({discounts:[{name:'Paid every two weeks'}],line_items:[{catalog_object_id:'HBROVNNJDQOLC7XOYV7FYO5U',quantity:'1'}]}),null));
+const activityPath=fs.existsSync(__dirname+'/credit-activity.ts')?__dirname+'/credit-activity.ts':process.cwd()+'/app/lib/credit-activity.ts';
+const activityCompiled=ts.transpileModule(fs.readFileSync(activityPath,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const activityBox={exports:{}};vm.runInNewContext(activityCompiled,activityBox);
+const{creditActivityPeriod,visibleCreditActivity}=activityBox.exports;
+const period=creditActivityPeriod(new Date('2026-12-15T14:00:00Z'));
+const row=(id,date,state,starts_at=null)=>({booking_id:id,session_date:date,state,starts_at,credits:1,source:'square',description:'1:1',verified_at:'2026-12-15T00:00:00Z'});
+check('three calendar months, not an arbitrary 90 days',()=>assert.equal(period.through,'2027-03-15'));
+check('month window uses Miami local date',()=>assert.equal(creditActivityPeriod(new Date('2027-01-01T03:00:00Z')).monthStart,'2026-12-01'));
+check('three-month end clamps to February correctly',()=>assert.equal(creditActivityPeriod(new Date('2026-11-30T14:00:00Z')).through,'2027-02-28'));
+check('three-month end supports leap years',()=>assert.equal(creditActivityPeriod(new Date('2027-11-30T14:00:00Z')).through,'2028-02-29'));
+check('used list excludes last month and cancellations',()=>{const r=visibleCreditActivity([row('used','2026-12-14','used'),row('old','2026-11-30','used'),row('cancel','2026-12-12','canceled')],period);assert.equal(r.used.length,1);assert.equal(r.used[0].booking_id,'used');});
+check('reserved list excludes canceled and beyond three months',()=>{const r=visibleCreditActivity([row('yes','2027-03-15','reserved'),row('late','2027-03-16','reserved'),row('cancel','2027-01-01','canceled')],period);assert.equal(r.reserved.length,1);});
+check('earlier today is not listed as an upcoming reservation',()=>{const r=visibleCreditActivity([row('past','2026-12-15','reserved','2026-12-15T13:00:00Z'),row('future','2026-12-15','reserved','2026-12-15T21:00:00Z')],period);assert.equal(r.reserved.length,1);assert.equal(r.reserved[0].booking_id,'future');});
+check('latest used first and upcoming soonest first',()=>{const r=visibleCreditActivity([row('u1','2026-12-01','used'),row('u2','2026-12-14','used'),row('r2','2027-02-01','reserved'),row('r1','2026-12-16','reserved')],period);assert.equal(r.used[0].booking_id,'u2');assert.equal(r.reserved[0].booking_id,'r1');});
 console.log(`${tests} checks passed`);
 

@@ -28,6 +28,7 @@ export function reconcile(account:Account,bookings:Booking[],granted:number,now:
   const kind=baseline.get(b.id);if(!kind)continue;
   if(isCanceled(b.status)){available++;if(kind==='reserved')reserved--;sources.push({id:b.id,status:b.status});}
   else if(kind==='reserved'&&b.status==='ACCEPTED'&&end(b)<=now){reserved--;sources.push({id:b.id,status:'reserved_session_finished'});}
+  else if(b.status==='ACCEPTED'){sources.push({id:b.id,status:kind==='used'?'used':'reserved'});}
  }
  for(const b of unique.sort((a,b)=>Date.parse(a.start_at)-Date.parse(b.start_at))){
   if(baseline.has(b.id)||isCanceled(b.status)||b.status!=='ACCEPTED')continue;

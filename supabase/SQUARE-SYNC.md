@@ -20,6 +20,12 @@ The `msa-square-sync` function authenticates the internal scheduler using a rand
 
 Successful runs update `session_credit_sync_status`; unchanged balances do not generate redundant history revisions. The interface warns when the last check is over 36 hours old. Detailed failures are retained in `private.msa_square_sync_runs`. No browser sign-in automation is used. The connection is read-only and cannot create customer charges.
 
+## Session dates shown in the portal
+
+`session_credit_activity` is a display-only record of verified credit usage and reservations. The card shows latest usage in the current Miami calendar month, and confirmed reservations from now through the same date three calendar months ahead. Lists are scrollable. Canceled records never appear in either list.
+
+Existing reviewed dates are backfilled from the saved reconciliation notes, without changing balances. Coach-confirmed recurring dates show a confirmation date and remain snapshots until reviewed again; they are not automatically marked used merely because a weekly date passed. New supported Square records update with the daily reconciliation. No unpurchased or indefinite weekly occurrences are invented. Missing history is labeled as unrecorded, not treated as proof of zero usage.
+
 Run the calculation tests from the repository root:
 
     node supabase/functions/msa-square-sync/square-credit-core.test.cjs
