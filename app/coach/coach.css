@@ -503,6 +503,27 @@
   background: #f8f9f6;
   border: 1px solid #dce2dc;
 }
+.family-account-picker {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 800;
+}
+.family-account-picker select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #aeb7af;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+.family-account-picker select:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
 .family-account-row b,
 .family-account-row small {
   display: block;
@@ -800,3 +821,5 @@
     grid-template-columns: 1fr;
   }
 }
+
+

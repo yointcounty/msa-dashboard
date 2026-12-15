@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import Link from "next/link";
 import { EditableText } from "../portal-editor";
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
@@ -90,6 +90,7 @@ export default function CoachPortal() {
   const [coachId, setCoachId] = useState("");
   const [skaters, setSkaters] = useState<Skater[]>([]);
   const [families, setFamilies] = useState<Family[]>([]);
+  const [selectedFamilyId, setSelectedFamilyId] = useState("");
   const [coachTeam, setCoachTeam] = useState<CoachProfile[]>([]);
   const [coachProfile, setCoachProfile] = useState<CoachProfile | null>(null);
   const [familyDrafts, setFamilyDrafts] = useState<Record<string, string>>({});
@@ -1011,8 +1012,26 @@ export default function CoachPortal() {
             <EditableText as="p" contentKey="coach.text.11" label={"Profiles, progress, notes, media, and schedules "}>{"Profiles, progress, notes, media, and schedules stay saved in Supabase through future website updates. Family data is removed only by an intentional account deletion; coach profiles are protected."}</EditableText>
           </div>
           <div className="family-account-list">
+            {families.length > 0 && (
+              <label className="family-account-picker" htmlFor="family-account">
+                Parent / family
+                <select
+                  id="family-account"
+                  value={families.some((family) => family.id === selectedFamilyId) ? selectedFamilyId : ""}
+                  disabled={busy}
+                  onChange={(event) => setSelectedFamilyId(event.target.value)}
+                >
+                  <option value="">Choose a parent…</option>
+                  {families.map((family) => (
+                    <option key={family.id} value={family.id}>
+                      {family.parent_name || family.email} · {family.skater?.name || "No skater linked"} · {family.email}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             {families.length ? (
-              families.map((family) => (
+              families.filter((family) => family.id === selectedFamilyId).map((family) => (
                 <div className="family-account-row" key={family.id}>
                   <div className="family-account-main">
                     <b>{family.parent_name || family.email}</b>
@@ -1597,3 +1616,5 @@ export default function CoachPortal() {
     </main>
   );
 }
+
+
