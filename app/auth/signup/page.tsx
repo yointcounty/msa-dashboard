@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { EditableText, EditablePhoto } from "../../portal-editor";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
@@ -46,11 +47,7 @@ export default function SignupPage() {
       <section className="auth-visual">
         <AuthPhotoCarousel />
         <div className="auth-visual-copy">
-          <h2>
-            YOUR CREW.
-            <br />
-            <em>YOUR PROGRESS.</em>
-          </h2>
+          <EditableText as="h2" contentKey="auth.signup.headline" label="signup photo headline" accentLast>{"YOUR CREW.\nYOUR PROGRESS."}</EditableText>
           <p>
             <Check size={17} /> For currently enrolled MSA skaters and their
             families.
@@ -62,8 +59,8 @@ export default function SignupPage() {
         <Link href="/" className="brand-lockup">
           <span className="brand-mark">MSA</span>
           <span>
-            <b>MIAMI SKATE</b>
-            <small>SKATER PORTAL</small>
+            <EditableText as="b" contentKey="auth.signup.text.0" label="MIAMI SKATE">{"MIAMI SKATE"}</EditableText>
+            <EditableText as="small" contentKey="auth.signup.text.1" label="SKATER PORTAL">{"SKATER PORTAL"}</EditableText>
           </span>
         </Link>
         <Link href="/" className="back-link home-button">
@@ -73,11 +70,8 @@ export default function SignupPage() {
           <p className="eyebrow">
             <span /> Enrolled members only
           </p>
-          <h1>ACTIVATE.</h1>
-          <p>
-            Create private access for your enrolled skater and keep every
-            session, milestone, and coach update in one place.
-          </p>
+          <EditableText as="h1" contentKey="auth.signup.text.2" label="ACTIVATE.">{"ACTIVATE."}</EditableText>
+          <EditableText as="p" contentKey="auth.signup.text.3" label="Create private access for your enrolled skater a">{"Create private access for your enrolled skater and keep every session, milestone, and coach update in one place."}</EditableText>
           <form onSubmit={submit}>
             <div className="form-grid">
               <div className="field">
@@ -117,7 +111,7 @@ export default function SignupPage() {
                   required
                   autoComplete="new-password"
                 />
-                <small className="field-hint">Use at least 8 characters.</small>
+                <EditableText as="small" contentKey="auth.signup.text.4" label="Use at least 8 characters." className="field-hint">{"Use at least 8 characters."}</EditableText>
               </div>
               <div className="field">
                 <label htmlFor="confirm">Confirm password</label>
@@ -154,7 +148,7 @@ export default function SignupPage() {
             Already have access? <Link href="/auth/login">Sign in</Link>
           </p>
           <div className="not-enrolled">
-            <b>New to Miami Skate Academy?</b>
+            <EditableText as="b" contentKey="auth.signup.text.5" label="New to Miami Skate Academy?">{"New to Miami Skate Academy?"}</EditableText>
             <a
               href="https://miamiskateacademy.com"
               target="_blank"

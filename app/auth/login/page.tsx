@@ -1,6 +1,7 @@
 "use client";
-import Image from "next/image";
+
 import Link from "next/link";
+import { EditableText, EditablePhoto } from "../../portal-editor";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
@@ -37,7 +38,7 @@ export default function LoginPage() {
   return (
     <main className="auth-shell">
       <section className="auth-visual">
-        <Image
+        <EditablePhoto contentKey="auth.login.photo" label="Sign-in photo"
           src="/images/msa-real-login.jpg"
           alt="An MSA skater proudly holding his skateboard"
           fill
@@ -45,15 +46,8 @@ export default function LoginPage() {
           sizes="(max-width: 900px) 100vw, 50vw"
         />
         <div className="auth-visual-copy">
-          <h2>
-            WELCOME BACK.
-            <br />
-            <em>YOUR PROGRESS.</em>
-          </h2>
-          <p>
-            Keep up with schedules, milestones, and coach updates in one
-            family-friendly place.
-          </p>
+          <EditableText as="h2" contentKey="auth.login.headline" label="login photo headline" accentLast>{"WELCOME BACK.\nYOUR PROGRESS."}</EditableText>
+          <EditableText as="p" contentKey="auth.login.text.0" label="Keep up with schedules, milestones, and coach up">{"Keep up with schedules, milestones, and coach updates in one family-friendly place."}</EditableText>
         </div>
       </section>
       <section className="auth-panel">
@@ -61,8 +55,8 @@ export default function LoginPage() {
         <Link href="/" className="brand-lockup">
           <span className="brand-mark">MSA</span>
           <span>
-            <b>MIAMI SKATE</b>
-            <small>ACADEMY</small>
+            <EditableText as="b" contentKey="auth.login.text.1" label="MIAMI SKATE">{"MIAMI SKATE"}</EditableText>
+            <EditableText as="small" contentKey="auth.login.text.2" label="ACADEMY">{"ACADEMY"}</EditableText>
           </span>
         </Link>
         <Link href="/" className="back-link home-button">
@@ -72,11 +66,8 @@ export default function LoginPage() {
           <p className="eyebrow">
             <span /> Parent portal
           </p>
-          <h1>SIGN IN.</h1>
-          <p>
-            See what&apos;s next, celebrate every win, and pick up right where
-            your skater left off.
-          </p>
+          <EditableText as="h1" contentKey="auth.login.text.3" label="SIGN IN.">{"SIGN IN."}</EditableText>
+          <EditableText as="p" contentKey="auth.login.text.4" label="See what's next, celebrate every win, and pick u">{"See what's next, celebrate every win, and pick up right where your skater left off."}</EditableText>
           <form onSubmit={submit}>
             <div className="field">
               <label htmlFor="email">Parent email</label>
@@ -130,7 +121,7 @@ export default function LoginPage() {
             Are you an MSA coach? <Link href="/coach">Open coach portal</Link>
           </p>
           <div className="not-enrolled">
-            <b>New to Miami Skate Academy?</b>
+            <EditableText as="b" contentKey="auth.login.text.5" label="New to Miami Skate Academy?">{"New to Miami Skate Academy?"}</EditableText>
             <a
               href="https://miamiskateacademy.com"
               target="_blank"

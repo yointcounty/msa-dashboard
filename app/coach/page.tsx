@@ -1,5 +1,6 @@
 ﻿"use client";
 import Link from "next/link";
+import { EditableText } from "../portal-editor";
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
 import {
   BellRing,
@@ -873,8 +874,8 @@ export default function CoachPortal() {
           <Link href="/" className="brand-lockup">
             <span className="brand-mark">MSA</span>
             <span>
-              <b>MIAMI SKATE</b>
-              <small>COACH PORTAL</small>
+              <EditableText as="b" contentKey="coach.text.0" label={"MIAMI SKATE"}>{"MIAMI SKATE"}</EditableText>
+              <EditableText as="small" contentKey="coach.text.1" label={"COACH PORTAL"}>{"COACH PORTAL"}</EditableText>
             </span>
           </Link>
           <Link href="/" className="coach-home-button">
@@ -886,12 +887,9 @@ export default function CoachPortal() {
           <h1>
             COACH
             <br />
-            <em>CONTROL.</em>
+            <EditableText as="em" contentKey="coach.text.2" label={"CONTROL."}>{"CONTROL."}</EditableText>
           </h1>
-          <p>
-            Update progress, save coach notes, add media, and manage every
-            family account.
-          </p>
+          <EditableText as="p" contentKey="coach.text.3" label={"Update progress, save coach notes, add media, an"}>{"Update progress, save coach notes, add media, and manage every family account."}</EditableText>
         </section>
         <form onSubmit={authenticate}>
           <h2>{activate ? "Activate coach account" : "Coach sign in"}</h2>
@@ -909,10 +907,7 @@ export default function CoachPortal() {
               required
             />
           </label>
-          <p className="coach-auth-hint">
-            Use the email assigned to your MSA coach account. Family accounts
-            cannot access this staff portal.
-          </p>
+          <EditableText as="p" contentKey="coach.text.4" label={"Use the email assigned to your MSA coach account"} className="coach-auth-hint">{"Use the email assigned to your MSA coach account. Family accounts cannot access this staff portal."}</EditableText>
           <label>
             Password
             <input name="password" type="password" minLength={8} required />
@@ -948,8 +943,8 @@ export default function CoachPortal() {
         <Link href="/" className="brand-lockup">
           <span className="brand-mark">MSA</span>
           <span>
-            <b>MIAMI SKATE</b>
-            <small>COACH PORTAL</small>
+            <EditableText as="b" contentKey="coach.text.5" label={"MIAMI SKATE"}>{"MIAMI SKATE"}</EditableText>
+            <EditableText as="small" contentKey="coach.text.6" label={"COACH PORTAL"}>{"COACH PORTAL"}</EditableText>
           </span>
         </Link>
         {coachProfile && (
@@ -980,10 +975,7 @@ export default function CoachPortal() {
               <br />
               PORTAL.
             </h1>
-            <p>
-              Every saved change updates the family portal and stays in Supabase
-              across future website updates.
-            </p>
+            <EditableText as="p" contentKey="coach.text.7" label={"Every saved change updates the family portal and"}>{"Every saved change updates the family portal and stays in Supabase across future website updates."}</EditableText>
           </div>
           <div className="coach-stat">
             <Users />
@@ -996,8 +988,8 @@ export default function CoachPortal() {
             <p className="eyebrow">
               <span /> Coaching team
             </p>
-            <h2>MSA coaches</h2>
-            <p>Authorized staff accounts stay connected to the same saved portal data.</p>
+            <EditableText as="h2" contentKey="coach.text.8" label={"MSA coaches"}>{"MSA coaches"}</EditableText>
+            <EditableText as="p" contentKey="coach.text.9" label={"Authorized staff accounts stay connected to the "}>{"Authorized staff accounts stay connected to the same saved portal data."}</EditableText>
           </div>
           <div className="coach-team-list">
             {coachTeam.map((coach) => (
@@ -1015,13 +1007,8 @@ export default function CoachPortal() {
             <p className="eyebrow">
               <span /> Account administration
             </p>
-            <h2>Family accounts</h2>
-            <p>
-              Profiles, progress, notes, media, and schedules stay saved in
-              Supabase through future website updates. Family data is removed
-              only by an intentional account deletion; coach profiles are
-              protected.
-            </p>
+            <EditableText as="h2" contentKey="coach.text.10" label={"Family accounts"}>{"Family accounts"}</EditableText>
+            <EditableText as="p" contentKey="coach.text.11" label={"Profiles, progress, notes, media, and schedules "}>{"Profiles, progress, notes, media, and schedules stay saved in Supabase through future website updates. Family data is removed only by an intentional account deletion; coach profiles are protected."}</EditableText>
           </div>
           <div className="family-account-list">
             {families.length ? (
@@ -1111,18 +1098,15 @@ export default function CoachPortal() {
                 </div>
               ))
             ) : (
-              <p>No family profiles yet.</p>
+              <EditableText as="p" contentKey="coach.text.12" label={"No family profiles yet."}>{"No family profiles yet."}</EditableText>
             )}
           </div>
         </section>
         {skaters.length === 0 ? (
           <section className="empty-coach">
             <Users />
-            <h2>No skater accounts yet.</h2>
-            <p>
-              Use “Link skater” above to create a protected roadmap for a family
-              that signed up without a skater name.
-            </p>
+            <EditableText as="h2" contentKey="coach.text.13" label={"No skater accounts yet."}>{"No skater accounts yet."}</EditableText>
+            <EditableText as="p" contentKey="coach.text.14" label={"Use “Link skater” above to create a protected ro"}>{"Use “Link skater” above to create a protected roadmap for a family that signed up without a skater name."}</EditableText>
           </section>
         ) : (
           <>
@@ -1153,11 +1137,8 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> Primary schedule
                 </p>
-                <h2>PRIMARY SESSION</h2>
-                <p>
-                  Change the details here and parents see the update in their
-                  portal immediately.
-                </p>
+                <EditableText as="h2" contentKey="coach.text.15" label={"PRIMARY SESSION"}>{"PRIMARY SESSION"}</EditableText>
+                <EditableText as="p" contentKey="coach.text.16" label={"Change the details here and parents see the upda"}>{"Change the details here and parents see the update in their portal immediately."}</EditableText>
               </div>
               <div className="session-editor-fields">
                 <label>
@@ -1244,11 +1225,8 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> Secondary schedule
                 </p>
-                <h2>SECONDARY SESSION</h2>
-                <p>
-                  Set the second consistent weekly session. Add-ons stay
-                  optional below.
-                </p>
+                <EditableText as="h2" contentKey="coach.text.17" label={"SECONDARY SESSION"}>{"SECONDARY SESSION"}</EditableText>
+                <EditableText as="p" contentKey="coach.text.18" label={"Set the second consistent weekly session. Add-on"}>{"Set the second consistent weekly session. Add-ons stay optional below."}</EditableText>
               </div>
               <div className="session-editor-fields">
                 <label>
@@ -1335,11 +1313,8 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> Add-on reservations
                 </p>
-                <h2>OTHER SESSIONS RESERVED</h2>
-                <p>
-                  Reserve extra sessions requested by the family. They appear
-                  below the primary session in their portal.
-                </p>
+                <EditableText as="h2" contentKey="coach.text.19" label={"OTHER SESSIONS RESERVED"}>{"OTHER SESSIONS RESERVED"}</EditableText>
+                <EditableText as="p" contentKey="coach.text.20" label={"Reserve extra sessions requested by the family. "}>{"Reserve extra sessions requested by the family. They appear below the primary session in their portal."}</EditableText>
               </div>
               <div className="session-editor-fields">
                 <label>
@@ -1482,8 +1457,8 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> One coach note
                 </p>
-                <h2>Family update</h2>
-                <p>This is the single note parents see in their portal.</p>
+                <EditableText as="h2" contentKey="coach.text.21" label={"Family update"}>{"Family update"}</EditableText>
+                <EditableText as="p" contentKey="coach.text.22" label={"This is the single note parents see in their por"}>{"This is the single note parents see in their portal."}</EditableText>
               </div>
               <textarea
                 value={overallNote}
@@ -1503,11 +1478,8 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> Permanent media
                 </p>
-                <h2>Add a gallery photo or video</h2>
-                <p>
-                  Uploads stay linked to this skater until the family account is
-                  deleted.
-                </p>
+                <EditableText as="h2" contentKey="coach.text.23" label={"Add a gallery photo or video"}>{"Add a gallery photo or video"}</EditableText>
+                <EditableText as="p" contentKey="coach.text.24" label={"Uploads stay linked to this skater until the fam"}>{"Uploads stay linked to this skater until the family account is deleted."}</EditableText>
               </div>
               <label className="media-upload">
                 <ImagePlus size={17} />{" "}
@@ -1543,7 +1515,7 @@ export default function CoachPortal() {
                   <p className="eyebrow">
                     <span /> Main trick checklist
                   </p>
-                  <h2>Update the roadmap</h2>
+                  <EditableText as="h2" contentKey="coach.text.25" label={"Update the roadmap"}>{"Update the roadmap"}</EditableText>
                 </div>
                 <div className="coach-section-actions">
                   <BellRing />
@@ -1556,7 +1528,7 @@ export default function CoachPortal() {
                     {savingAll ? "Saving all…" : "Save all skill updates"}
                   </button>
                 </div>
-                <p>Saving automatically creates an in-app notification.</p>
+                <EditableText as="p" contentKey="coach.text.26" label={"Saving automatically creates an in-app notificat"}>{"Saving automatically creates an in-app notification."}</EditableText>
               </div>
               <div className="coach-trick-list">
                 {progress.map((item) => (

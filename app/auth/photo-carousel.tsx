@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { EditablePhoto } from "../portal-editor";
 import { useEffect, useState } from "react";
 
 // Only approved real MSA photo-bank images belong in rotating website carousels.
@@ -23,7 +23,7 @@ export default function AuthPhotoCarousel() {
   return (
     <div className="auth-photo-carousel" aria-hidden="true">
       {photos.map((src, index) => (
-        <Image
+        <EditablePhoto contentKey={"auth.carousel.photo." + index} label={"Sign-in carousel photo " + (index + 1)}
           key={src}
           src={src}
           alt=""

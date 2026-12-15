@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { EditableText } from "../portal-editor";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -357,8 +358,8 @@ export default function Dashboard() {
         <Link href="/" className="brand-lockup">
           <span className="brand-mark">MSA</span>
           <span>
-            <b>MIAMI SKATE</b>
-            <small>SKATER PORTAL</small>
+            <EditableText as="b" contentKey="dashboard.text.0" label="MIAMI SKATE">{"MIAMI SKATE"}</EditableText>
+            <EditableText as="small" contentKey="dashboard.text.1" label="SKATER PORTAL">{"SKATER PORTAL"}</EditableText>
           </span>
         </Link>
         <div className="dash-user">
@@ -406,8 +407,8 @@ export default function Dashboard() {
             <Smartphone />
           </div>
           <div>
-            <small>NEW</small>
-            <b>Take the MSA portal with you</b>
+            <EditableText as="small" contentKey="dashboard.text.2" label="NEW">{"NEW"}</EditableText>
+            <EditableText as="b" contentKey="dashboard.text.3" label="Take the MSA portal with you">{"Take the MSA portal with you"}</EditableText>
             <span>
               Install it on your home screen for quick access to every update.
             </span>
@@ -420,8 +421,8 @@ export default function Dashboard() {
           <div className="dash-card live-next-session">
             <div className="card-heading-row">
               <div>
-                <small>YOUR SCHEDULE</small>
-                <h2>Next sessions</h2>
+                <EditableText as="small" contentKey="dashboard.text.4" label="YOUR SCHEDULE">{"YOUR SCHEDULE"}</EditableText>
+                <EditableText as="h2" contentKey="dashboard.text.5" label="Next sessions">{"Next sessions"}</EditableText>
               </div>
               <CalendarPlus />
             </div>
@@ -443,7 +444,7 @@ export default function Dashboard() {
               </div>
             ) : (
               <div className="session-empty">
-                <p>Your primary session is not scheduled yet.</p>
+                <EditableText as="p" contentKey="dashboard.text.6" label="Your primary session is not scheduled yet.">{"Your primary session is not scheduled yet."}</EditableText>
                 <span>
                   Check back here for the weekly day, time, and location.
                 </span>
@@ -515,32 +516,32 @@ export default function Dashboard() {
             )}
           </div>
           <div className="dash-card next-session">
-            <h2>Next session</h2>
+            <EditableText as="h2" contentKey="dashboard.text.7" label="Next session">{"Next session"}</EditableText>
             <div className="session-info">
               <div>
                 <div className="session-date">SAT 15</div>
-                <p>10:00 AM · Kendall Skatepark</p>
-                <b>MSA Member Session</b>
+                <EditableText as="p" contentKey="dashboard.text.8" label="10:00 AM · Kendall Skatepark">{"10:00 AM · Kendall Skatepark"}</EditableText>
+                <EditableText as="b" contentKey="dashboard.text.9" label="MSA Member Session">{"MSA Member Session"}</EditableText>
               </div>
               <CheckCircle2 size={48} />
             </div>
           </div>
           <div className="dash-card">
-            <h2>Skater profile</h2>
+            <EditableText as="h2" contentKey="dashboard.text.10" label="Skater profile">{"Skater profile"}</EditableText>
             <p>
               <b>{account.childName}</b>
             </p>
-            <p className="muted">Active MSA member · All set</p>
+            <EditableText as="p" contentKey="dashboard.text.11" label="Active MSA member · All set" className="muted">{"Active MSA member · All set"}</EditableText>
             <div className="profile-focus">
-              <small>CURRENT FOCUS</small>
+              <EditableText as="small" contentKey="dashboard.text.12" label="CURRENT FOCUS">{"CURRENT FOCUS"}</EditableText>
               <b>{currentFocus}</b>
             </div>
           </div>
           <div id="milestones" className="dash-card progress-summary">
             <div className="card-heading-row">
               <div>
-                <small>MSA PROGRESSION</small>
-                <h2>Your path</h2>
+                <EditableText as="small" contentKey="dashboard.text.13" label="MSA PROGRESSION">{"MSA PROGRESSION"}</EditableText>
+                <EditableText as="h2" contentKey="dashboard.text.14" label="Your path">{"Your path"}</EditableText>
               </div>
               <Trophy />
             </div>
@@ -559,15 +560,13 @@ export default function Dashboard() {
             <div className="summary-bar">
               <span style={{ width: overallProgress + "%" }} />
             </div>
-            <p className="muted">
-              Your coach updates this roadmap after each session.
-            </p>
+            <EditableText as="p" contentKey="dashboard.text.15" label="Your coach updates this roadmap after each sessi" className="muted">{"Your coach updates this roadmap after each session."}</EditableText>
           </div>
           <div className="dash-card trick-card">
             <div className="card-heading-row">
               <div>
-                <small>LIVE SKATER ROADMAP</small>
-                <h2>Main trick checklist</h2>
+                <EditableText as="small" contentKey="dashboard.text.16" label="LIVE SKATER ROADMAP">{"LIVE SKATER ROADMAP"}</EditableText>
+                <EditableText as="h2" contentKey="dashboard.text.17" label="Main trick checklist">{"Main trick checklist"}</EditableText>
               </div>
               <Trophy />
             </div>
@@ -625,8 +624,8 @@ export default function Dashboard() {
           <div className="dash-card media-gallery-card">
             <div className="card-heading-row">
               <div>
-                <small>SESSION MEDIA</small>
-                <h2>Gallery</h2>
+                <EditableText as="small" contentKey="dashboard.text.18" label="SESSION MEDIA">{"SESSION MEDIA"}</EditableText>
+                <EditableText as="h2" contentKey="dashboard.text.19" label="Gallery">{"Gallery"}</EditableText>
               </div>
               <span className="media-count">{mediaItems.length} saved</span>
             </div>
@@ -653,17 +652,14 @@ export default function Dashboard() {
                 ))}
               </div>
             ) : (
-              <p className="muted">
-                Your coach&apos;s photos and videos will appear here after they
-                upload them.
-              </p>
+              <EditableText as="p" contentKey="dashboard.text.20" label="Your coach's photos and videos will appear here " className="muted">{"Your coach's photos and videos will appear here after they upload them."}</EditableText>
             )}
           </div>
           <div className="dash-card notification-card">
             <div className="card-heading-row">
               <div>
-                <small>COACH UPDATES</small>
-                <h2>Notifications</h2>
+                <EditableText as="small" contentKey="dashboard.text.21" label="COACH UPDATES">{"COACH UPDATES"}</EditableText>
+                <EditableText as="h2" contentKey="dashboard.text.22" label="Notifications">{"Notifications"}</EditableText>
               </div>
               <Bell />
             </div>
@@ -687,13 +683,11 @@ export default function Dashboard() {
                 ))}
               </div>
             ) : (
-              <p className="muted">
-                New coach updates will appear here automatically.
-              </p>
+              <EditableText as="p" contentKey="dashboard.text.23" label="New coach updates will appear here automatically" className="muted">{"New coach updates will appear here automatically."}</EditableText>
             )}
           </div>
           <div className="dash-card">
-            <h2>Quick actions</h2>
+            <EditableText as="h2" contentKey="dashboard.text.24" label="Quick actions">{"Quick actions"}</EditableText>
             <div className="quick-actions">
               <button onClick={messageCoach}>
                 <MessageCircle size={20} /> Message coach
@@ -744,34 +738,31 @@ export default function Dashboard() {
             <p className="eyebrow">
               <span /> Install MSA
             </p>
-            <h2 id="install-title">ADD IT TO YOUR HOME SCREEN.</h2>
+            <EditableText as="h2" contentKey="dashboard.text.25" label="ADD IT TO YOUR HOME SCREEN." id="install-title">{"ADD IT TO YOUR HOME SCREEN."}</EditableText>
             {isIos ? (
               <ol>
                 <li>
-                  Tap the <b>Share</b> button <Share2 size={17} />.
+                  Tap the <EditableText as="b" contentKey="dashboard.text.26" label="Share">{"Share"}</EditableText> button <Share2 size={17} />.
                 </li>
                 <li>
-                  Scroll and choose <b>Add to Home Screen</b>.
+                  Scroll and choose <EditableText as="b" contentKey="dashboard.text.27" label="Add to Home Screen">{"Add to Home Screen"}</EditableText>.
                 </li>
                 <li>
-                  Tap <b>Add</b>.
+                  Tap <EditableText as="b" contentKey="dashboard.text.28" label="Add">{"Add"}</EditableText>.
                 </li>
               </ol>
             ) : (
               <ol>
                 <li>Open your browser menu.</li>
                 <li>
-                  Choose <b>Install app</b> or <b>Add to Home screen</b>.
+                  Choose <EditableText as="b" contentKey="dashboard.text.29" label="Install app">{"Install app"}</EditableText> or <EditableText as="b" contentKey="dashboard.text.30" label="Add to Home screen">{"Add to Home screen"}</EditableText>.
                 </li>
                 <li>
-                  Confirm <b>Install</b>.
+                  Confirm <EditableText as="b" contentKey="dashboard.text.31" label="Install">{"Install"}</EditableText>.
                 </li>
               </ol>
             )}
-            <p className="muted">
-              The MSA icon will appear with your other apps and open directly to
-              the portal.
-            </p>
+            <EditableText as="p" contentKey="dashboard.text.32" label="The MSA icon will appear with your other apps an" className="muted">{"The MSA icon will appear with your other apps and open directly to the portal."}</EditableText>
           </section>
         </div>
       )}
