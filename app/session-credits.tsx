@@ -97,6 +97,7 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
       const rows = (result.data || []) as CreditRevision[];
       const latest = rows[0] || null;
       setRevision(latest); setHistory(rows); setError(""); setLoading(false);
+      setEditingVersion(latest?.version || 0);
       setStatus(latest?.status || "needs_review");
       setAvailable(latest?.available === null || !latest ? "" : String(latest.available));
       setReserved(latest?.reserved === null || !latest ? "" : String(latest.reserved));
@@ -131,13 +132,14 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
     if (reason.trim().length < 3) { setMessage("Add a reason so this update is recorded in history."); return; }
     setBusy(true); setMessage("");
     try {
-      const { error } = await supabase.rpc("record_session_credit_balance", {
+      const { data: saved, error } = await supabase.rpc("record_session_credit_balance", {
         p_skater_id: skaterId, p_expected_version: editingVersion,
         p_status: status, p_available: status === "verified" ? availableValue : null,
         p_reserved: status === "verified" ? reservedValue : null,
         p_parent_note: note, p_reason: reason.trim(),
       });
       if (error) { setMessage(error.message); return; }
+      if (typeof saved?.version === "number") setEditingVersion(saved.version);
       setMessage("Credits saved. The family sees this balance on their next refresh.");
       setRefresh((value) => value + 1);
     } catch { setMessage("Credits were not saved. Please retry."); }
