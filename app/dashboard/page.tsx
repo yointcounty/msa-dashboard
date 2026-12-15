@@ -21,6 +21,7 @@ import {
 import { getAccount, ParentAccount, signOut } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import "./dashboard.css";
+import SessionCredits from "../session-credits";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -418,6 +419,7 @@ export default function Dashboard() {
           </button>
         </section>
         <section className="dashboard-grid">
+          <SessionCredits key={account.skaterId} skaterId={account.skaterId} />
           <div className="dash-card live-next-session">
             <div className="card-heading-row">
               <div>
@@ -774,3 +776,5 @@ export default function Dashboard() {
     </main>
   );
 }
+
+

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { EditableText } from "../portal-editor";
+import SessionCredits from "../session-credits";
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
 import {
   BellRing,
@@ -1151,6 +1152,7 @@ export default function CoachPortal() {
                 </span>
               </div>
             </section>
+            <SessionCredits key={selected} skaterId={selected} coaching />
             <section className="next-session-editor">
               <div>
                 <p className="eyebrow">
@@ -1616,5 +1618,7 @@ export default function CoachPortal() {
     </main>
   );
 }
+
+
 
 

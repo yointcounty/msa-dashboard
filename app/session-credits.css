@@ -1,0 +1,23 @@
+.session-credit-card { background: #fff; border: 1px solid #dce2dc; padding: 22px; min-width: 0; }
+.session-credit-card > small { font-size: 10px; font-weight: 900; letter-spacing: .08em; }
+.session-credit-card h2 { margin: 6px 0 16px; }
+.session-credit-card p { font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.session-credit-coach { margin: 22px 0; }
+.credit-metrics { display: flex; flex-wrap: wrap; gap: 20px; padding: 16px; border-left: 4px solid #b9ec00; background: #f4f7ed; }
+.credit-metrics b, .credit-metrics span { display: block; }
+.credit-metrics b { font-size: 30px; line-height: 1.2; }
+.credit-metrics span { font-size: 12px; margin-top: 4px; }
+.credit-review { padding: 12px; background: #f4f7ed; font-weight: 800; }
+.credit-asof, .credit-policy { color: #59665e; }
+.session-credit-card details { border-top: 1px solid #dce2dc; padding-top: 12px; margin-top: 12px; }
+.session-credit-card summary { cursor: pointer; font-size: 12px; font-weight: 800; }
+.credit-editor label { display: grid; gap: 6px; font-size: 12px; font-weight: 700; margin: 12px 0; min-width: 0; }
+.credit-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.credit-editor input, .credit-editor select, .credit-editor textarea { width: 100%; min-width: 0; padding: 10px; border: 1px solid #aeb7af; background: #fff; color: #101918; font: inherit; }
+.credit-editor textarea { min-height: 72px; }
+.session-credit-card button { padding: 10px 15px; background: #101918; color: white; border: 0; cursor: pointer; font-weight: 800; }
+.session-credit-card button:disabled { opacity: .5; cursor: wait; }
+.session-credit-card :focus-visible { outline: 2px solid #628600; outline-offset: 3px; }
+.credit-history > div { max-height: 190px; overflow-y: auto; }
+@media(max-width:600px) { .credit-fields { grid-template-columns: 1fr; gap: 0; } .session-credit-card { padding: 18px; } }
+
