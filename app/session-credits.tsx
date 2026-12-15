@@ -13,6 +13,8 @@ type CreditRevision = {
   parent_note: string;
   reviewed_at: string;
 };
+type SyncStatus = { checked_at: string; state: string; message: string };
+type SyncReview = { source_key: string; reason: string };
 const reviewedDate = (value: string) => new Date(value).toLocaleDateString("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York",
 });
@@ -32,6 +34,40 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [syncStatus, setSyncStatus] = useState<SyncStatus | null>(null);
+  const [syncReviews, setSyncReviews] = useState<SyncReview[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [editingVersion, setEditingVersion] = useState(0);
+  const [syncDelayed, setSyncDelayed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let checking = false;
+    async function check() {
+      if (checking || document.visibilityState === "hidden") return;
+      checking = true;
+      try {
+        const { data } = await supabase.from("session_credit_sync_status").select("checked_at,state,message").eq("skater_id", skaterId).maybeSingle();
+        if (!active) return;
+        setSyncStatus(data);
+        setSyncDelayed(!!data && Date.now() - Date.parse(data.checked_at) > 30 * 60_000);
+        if (headCoach) {
+          const result = await supabase.from("session_credit_sync_reviews").select("source_key,reason").eq("skater_id", skaterId).order("last_seen_at", { ascending: false }).limit(20);
+          if (active) setSyncReviews(result.data || []);
+        }
+        if (!editing) {
+          const result = await supabase.from("session_credit_revisions").select("id,version,status,available,reserved,parent_note,reviewed_at").eq("skater_id", skaterId).order("version", { ascending: false }).limit(15);
+          if (active && !result.error) { setRevision(result.data?.[0] || null); setHistory(result.data || []); }
+        }
+      } finally { checking = false; }
+    }
+    void check().catch(() => {});
+    const timer = window.setInterval(() => { void check().catch(() => {}); }, 60_000);
+    const focus = () => { void check().catch(() => {}); };
+    window.addEventListener("focus", focus);
+    document.addEventListener("visibilitychange", focus);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); };
+  }, [skaterId, headCoach, editing, refresh]);
 
   useEffect(() => {
     let active = true;
@@ -83,7 +119,7 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
     setBusy(true); setMessage("");
     try {
       const { error } = await supabase.rpc("record_session_credit_balance", {
-        p_skater_id: skaterId, p_expected_version: revision?.version || 0,
+        p_skater_id: skaterId, p_expected_version: editingVersion,
         p_status: status, p_available: status === "verified" ? availableValue : null,
         p_reserved: status === "verified" ? reservedValue : null,
         p_parent_note: note, p_reason: reason.trim(),
@@ -105,11 +141,23 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
           <div><b>{revision.reserved}</b><span>already reserved</span></div>
         </div> : <p className="credit-review">Balance needs coach review</p>}
         <p>{revision?.parent_note || "Your coach will confirm your purchased session credits here."}</p>
-        <p className="credit-asof">{revision ? `Reviewed ${reviewedDate(revision.reviewed_at)} · ` : ""}Square review snapshot, not a live Square connection.</p>
+        <p className="credit-asof">{syncStatus ? `Square checks every 15 minutes · Last checked ${new Date(syncStatus.checked_at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET` : "Coach-reviewed balance. Automatic Square updates are not enabled for this skater."}</p>
+        {syncStatus && <p className="credit-policy">{syncDelayed ? "Square updates are delayed. Your last saved balance is shown; contact your coach before relying on it." : syncStatus.message}</p>}
         <p className="credit-policy">Canceled sessions do not use credits. Reserved sessions are not deducted again when completed.</p>
         {coaching && privateReason && <details className="credit-reconciliation"><summary>Head coach reconciliation notes</summary><p>{privateReason}</p></details>}
-        {coaching && headCoach && <details className="credit-editor"><summary>Update credit balance</summary>
-          <p>Confirm purchases and appointments in Square first. Weekly schedule templates do not automatically spend credits.</p>
+        {coaching && headCoach && syncReviews.length > 0 && <details className="credit-history"><summary>Square items needing review ({syncReviews.length})</summary><div>{syncReviews.map((item) => <p key={item.source_key}>{item.reason}</p>)}</div></details>}
+        {coaching && headCoach && <details className="credit-editor" onToggle={(event) => {
+          const open = event.currentTarget.open;
+          setEditing(open);
+          if (open) {
+            setEditingVersion(revision?.version || 0);
+            setStatus(revision?.status || "needs_review");
+            setAvailable(revision?.available == null ? "" : String(revision.available));
+            setReserved(revision?.reserved == null ? "" : String(revision.reserved));
+            setNote(revision?.parent_note || ""); setReason("");
+          }
+        }}><summary>Update credit balance</summary>
+          <p>Confirm purchases and appointments in Square first. Weekly schedule templates do not automatically spend credits. A manual correction pauses automatic balance changes to protect your adjustment.</p>
           <div className="credit-fields">
             <label>Status<select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value)}><option value="needs_review">Needs review</option><option value="verified">Verified</option></select></label>
             <label>Available to book<input type="number" min="0" max="10000" step="1" value={available} disabled={busy || status !== "verified"} onChange={(event) => setAvailable(event.target.value)} /></label>

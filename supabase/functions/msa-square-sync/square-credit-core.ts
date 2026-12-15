@@ -1,0 +1,49 @@
+export type Booking = { id:string; customer_id:string; status:string; start_at:string; created_at:string; updated_at?:string; version?:number; appointment_segments?:{service_variation_id:string;duration_minutes?:number}[] };
+export type Account = {skater_id:string;customer_id:string;anchor_at:string;anchor_available:number;anchor_reserved:number;expected_version:number;enabled:boolean;valid_until?:string;baseline_bookings:{id:string;kind:'reserved'|'used'}[]};
+export const PRIVATE_SERVICES = new Set(['JTDD3A3ZVAVP645PAO7DKCKG','HQ3EBOV4RNQFR2BOVIJG4X42','NEEV7MJ76FULH6DSIHQQWBJ3','ZOXACGF4S6XA2R2VOPFUI4RR']);
+const CREDIT_PACKAGES:Record<string,number>={JTDD3A3ZVAVP645PAO7DKCKG:1,HQ3EBOV4RNQFR2BOVIJG4X42:1,NEEV7MJ76FULH6DSIHQQWBJ3:1,I3GBJ5AIVPHU2CKPE4J3IQA5:2,HBROVNNJDQOLC7XOYV7FYO5U:4,ZWKLG4GERXSSKZTCRF7P6IP2:4};
+export function purchaseCredits(order:any):number|null {
+ if(!order?.line_items?.length)return null;
+ // An installment/partial payment must never grant a full package repeatedly.
+ if(order.state==='CANCELED')return null;
+ if(order.discounts?.length||order.line_items.some((line:any)=>line.applied_discounts?.length||Number(line.total_discount_money?.amount||0)>0))return null;
+ let count=0;
+ for(const line of order.line_items){
+  const credits=CREDIT_PACKAGES[line.catalog_object_id];
+  if(credits){const q=Number(line.quantity);if(!Number.isInteger(q)||q<1||q>100)return null;count+=credits*q;}
+  else if(/lesson|membership|session|guided instruction|skate package/i.test(`${line.name||''} ${line.variation_name||''}`))return null;
+ }
+ return count>0&&count<=10000?count:null;
+}
+export function isCanceled(status:string){return /CANCEL|DECLINED/i.test(status);}
+export function reconcile(account:Account,bookings:Booking[],granted:number,now:number){
+ let available=account.anchor_available+granted,reserved=account.anchor_reserved;
+ const baseline=new Map(account.baseline_bookings.map(x=>[x.id,x.kind]));
+ const review:{key:string;reason:string}[]=[];
+ const sources:{id:string;status:string}[]=[];
+ const unique=[...new Map(bookings.filter(b=>b.customer_id===account.customer_id).map(b=>[b.id,b])).values()];
+ const end=(b:Booking)=>Date.parse(b.start_at)+(b.appointment_segments||[]).reduce((sum,s)=>sum+(s.duration_minutes||0),0)*60000;
+ // Release existing holds first; cancellation always wins, even after the session date.
+ for(const b of unique){
+  const kind=baseline.get(b.id);if(!kind)continue;
+  if(isCanceled(b.status)){available++;if(kind==='reserved')reserved--;sources.push({id:b.id,status:b.status});}
+  else if(kind==='reserved'&&b.status==='ACCEPTED'&&end(b)<=now){reserved--;sources.push({id:b.id,status:'reserved_session_finished'});}
+ }
+ for(const b of unique.sort((a,b)=>Date.parse(a.start_at)-Date.parse(b.start_at))){
+  if(baseline.has(b.id)||isCanceled(b.status)||b.status!=='ACCEPTED')continue;
+  if(Date.parse(b.created_at)<Date.parse(account.anchor_at))continue;
+  const segments=b.appointment_segments||[];
+  if(!segments.length||!segments.every(s=>PRIVATE_SERVICES.has(s.service_variation_id))){
+   if(!segments.every(s=>s.service_variation_id==='N2FBCZKYVRLISQCYGNJDXTQW'))review.push({key:b.id,reason:'This service is not an approved private-session credit item. Included add-ons are not deducted; other sessions need coach review.'});
+   continue;
+  }
+  if(segments.length!==1){review.push({key:b.id,reason:'Multi-service appointment needs coach review; no credit was deducted.'});continue;}
+  if(account.valid_until&&b.start_at.slice(0,10)>account.valid_until){review.push({key:b.id,reason:'Appointment is outside the confirmed package dates; no credit was deducted.'});continue;}
+  if(available<1){review.push({key:b.id,reason:'Appointment has no unreserved paid credit available; no negative balance was created.'});continue;}
+  available--;if(end(b)>now)reserved++;
+  sources.push({id:b.id,status:end(b)>now?'reserved':'used'});
+ }
+ if(available<0||reserved<0)throw new Error('Opening reservation mismatch');
+ return {available,reserved,review,sources};
+}
+
