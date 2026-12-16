@@ -4,6 +4,7 @@ import "./globals.css";
 import "./home-photo-carousel.css";
 import PwaRegister from "./pwa-register";
 import PortalEditorProvider from "./portal-editor";
+import LanguageProvider from "./language-provider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -64,7 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <PwaRegister />
-        <PortalEditorProvider>{children}</PortalEditorProvider>
+        <LanguageProvider><PortalEditorProvider>{children}</PortalEditorProvider></LanguageProvider>
       </body>
     </html>
   );

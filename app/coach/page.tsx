@@ -1,4 +1,5 @@
 "use client";
+import { T, useLanguage } from "../language-provider";
 import Link from "next/link";
 import { EditableText } from "../portal-editor";
 import SessionCredits from "../session-credits";
@@ -80,6 +81,7 @@ const weekDays = [
 ];
 
 export default function CoachPortal() {
+  const { t, locale } = useLanguage();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [activate, setActivate] = useState(false);
   const [coachEmail, setCoachEmail] = useState("");
@@ -868,36 +870,30 @@ export default function CoachPortal() {
   }
 
   if (authorized === null)
-    return <main className="coach-loading">Opening coach portal…</main>;
+    return <main className="coach-loading"> <T>{"Opening coach portal…"}</T> </main>;
   if (!authorized)
     return (
       <main className="coach-auth">
         <section>
           <Link href="/" className="brand-lockup">
-            <span className="brand-mark">MSA</span>
+            <span className="brand-mark"> <T>{"MSA"}</T> </span>
             <span>
               <EditableText as="b" contentKey="coach.text.0" label={"MIAMI SKATE"}>{"MIAMI SKATE"}</EditableText>
               <EditableText as="small" contentKey="coach.text.1" label={"COACH PORTAL"}>{"COACH PORTAL"}</EditableText>
             </span>
           </Link>
           <Link href="/" className="coach-home-button">
-            <ArrowLeft size={16} /> Home
-          </Link>
+            <ArrowLeft size={16} /> <T>{"Home"}</T> </Link>
           <p className="eyebrow">
-            <span /> Private staff access
-          </p>
-          <h1>
-            COACH
-            <br />
+            <span /> <T>{"Private staff access"}</T> </p>
+          <h1> <T>{"COACH"}</T> <br />
             <EditableText as="em" contentKey="coach.text.2" label={"CONTROL."}>{"CONTROL."}</EditableText>
           </h1>
           <EditableText as="p" contentKey="coach.text.3" label={"Update progress, save coach notes, add media, an"}>{"Update progress, save coach notes, add media, and manage every family account."}</EditableText>
         </section>
         <form onSubmit={authenticate}>
-          <h2>{activate ? "Activate coach account" : "Coach sign in"}</h2>
-          <label>
-            Email
-            <input
+          <h2>{t(activate ? "Activate coach account" : "Coach sign in")}</h2>
+          <label> <T>{"Email"}</T> <input
               name="email"
               type="email"
               value={coachEmail}
@@ -910,17 +906,15 @@ export default function CoachPortal() {
             />
           </label>
           <EditableText as="p" contentKey="coach.text.4" label={"Use the email assigned to your MSA coach account"} className="coach-auth-hint">{"Use the email assigned to your MSA coach account. Family accounts cannot access this staff portal."}</EditableText>
-          <label>
-            Password
-            <input name="password" type="password" minLength={8} required />
+          <label> <T>{"Password"}</T> <input name="password" type="password" minLength={8} required />
           </label>
-          {message && <p className="coach-message">{message}</p>}
+          {message && <p className="coach-message">{t(message)}</p>}
           <button className="button" disabled={busy}>
             {busy
-              ? "Please wait…"
+              ? t("Please wait…")
               : activate
-                ? "Activate coach access"
-                : "Sign in"}
+                ? t("Activate coach access")
+                : t("Sign in")}
           </button>
           <button
             type="button"
@@ -943,7 +937,7 @@ export default function CoachPortal() {
     <main className="coach-shell">
       <nav className="coach-nav">
         <Link href="/" className="brand-lockup">
-          <span className="brand-mark">MSA</span>
+          <span className="brand-mark"> <T>{"MSA"}</T> </span>
           <span>
             <EditableText as="b" contentKey="coach.text.5" label={"MIAMI SKATE"}>{"MIAMI SKATE"}</EditableText>
             <EditableText as="small" contentKey="coach.text.6" label={"COACH PORTAL"}>{"COACH PORTAL"}</EditableText>
@@ -963,33 +957,26 @@ export default function CoachPortal() {
             setAuthorized(false);
           }}
         >
-          <LogOut size={17} /> Sign out
-        </button>
+          <LogOut size={17} /> <T>{"Sign out"}</T> </button>
       </nav>
       <div className="coach-main">
         <header>
           <div>
             <p className="eyebrow">
-              <span /> Live progress control
-            </p>
-            <h1>
-              COACH
-              <br />
-              PORTAL.
-            </h1>
+              <span /> <T>{"Live progress control"}</T> </p>
+            <h1> <T>{"COACH"}</T> <br /> <T>{"PORTAL."}</T> </h1>
             <EditableText as="p" contentKey="coach.text.7" label={"Every saved change updates the family portal and"}>{"Every saved change updates the family portal and stays in Supabase across future website updates."}</EditableText>
           </div>
           <div className="coach-stat">
             <Users />
             <b>{families.length}</b>
-            <span>Family accounts</span>
+            <span> <T>{"Family accounts"}</T> </span>
           </div>
         </header>
         <section className="coach-team-card">
           <div>
             <p className="eyebrow">
-              <span /> Coaching team
-            </p>
+              <span /> <T>{"Coaching team"}</T> </p>
             <EditableText as="h2" contentKey="coach.text.8" label={"MSA coaches"}>{"MSA coaches"}</EditableText>
             <EditableText as="p" contentKey="coach.text.9" label={"Authorized staff accounts stay connected to the "}>{"Authorized staff accounts stay connected to the same saved portal data."}</EditableText>
           </div>
@@ -1007,22 +994,19 @@ export default function CoachPortal() {
         <section className="account-controls">
           <div>
             <p className="eyebrow">
-              <span /> Account administration
-            </p>
+              <span /> <T>{"Account administration"}</T> </p>
             <EditableText as="h2" contentKey="coach.text.10" label={"Family accounts"}>{"Family accounts"}</EditableText>
             <EditableText as="p" contentKey="coach.text.11" label={"Profiles, progress, notes, media, and schedules "}>{"Profiles, progress, notes, media, and schedules stay saved in Supabase through future website updates. Family data is removed only by an intentional account deletion; coach profiles are protected."}</EditableText>
           </div>
           <div className="family-account-list">
             {families.length > 0 && (
-              <label className="family-account-picker" htmlFor="family-account">
-                Parent / family
-                <select
+              <label className="family-account-picker" htmlFor="family-account"> <T>{"Parent / family"}</T> <select
                   id="family-account"
                   value={families.some((family) => family.id === selectedFamilyId) ? selectedFamilyId : ""}
                   disabled={busy}
                   onChange={(event) => setSelectedFamilyId(event.target.value)}
                 >
-                  <option value="">Choose a parent…</option>
+                  <option value=""> <T>{"Choose a parent…"}</T> </option>
                   {families.map((family) => (
                     <option key={family.id} value={family.id}>
                       {family.parent_name || family.email} · {family.skater?.name || "No skater linked"} · {family.email}
@@ -1044,9 +1028,7 @@ export default function CoachPortal() {
                       <label
                         className="sr-only"
                         htmlFor={`skater-name-${family.id}`}
-                      >
-                        Skater name
-                      </label>
+                      > <T>{"Skater name"}</T> </label>
                       <input
                         id={`skater-name-${family.id}`}
                         value={familyDrafts[family.id] || ""}
@@ -1067,12 +1049,10 @@ export default function CoachPortal() {
                       >
                         {family.skater ? (
                           <>
-                            <Save size={14} /> Save correction
-                          </>
+                            <Save size={14} /> <T>{"Save correction"}</T> </>
                         ) : (
                           <>
-                            <UserRoundPlus size={14} /> Link skater
-                          </>
+                            <UserRoundPlus size={14} /> <T>{"Link skater"}</T> </>
                         )}
                       </button>
                       {!family.skater && (
@@ -1089,7 +1069,7 @@ export default function CoachPortal() {
                           }}
                           aria-label={`Link an existing skater to ${family.parent_name || family.email}`}
                         >
-                          <option value="">Or link existing…</option>
+                          <option value=""> <T>{"Or link existing…"}</T> </option>
                           {skaters
                             .filter((item) => item.parent_user_id !== family.id)
                             .map((item) => (
@@ -1113,8 +1093,7 @@ export default function CoachPortal() {
                       )
                     }
                   >
-                    <Trash2 size={15} /> Delete
-                  </button>
+                    <Trash2 size={15} /> <T>{"Delete"}</T> </button>
                 </div>
               ))
             ) : (
@@ -1131,7 +1110,7 @@ export default function CoachPortal() {
         ) : (
           <>
             <section className="skater-picker">
-              <label htmlFor="skater">Editing progress for</label>
+              <label htmlFor="skater"> <T>{"Editing progress for"}</T> </label>
               <select
                 id="skater"
                 value={selected}
@@ -1156,15 +1135,12 @@ export default function CoachPortal() {
             <section className="next-session-editor">
               <div>
                 <p className="eyebrow">
-                  <span /> Primary schedule
-                </p>
+                  <span /> <T>{"Primary schedule"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.15" label={"PRIMARY SESSION"}>{"PRIMARY SESSION"}</EditableText>
                 <EditableText as="p" contentKey="coach.text.16" label={"Change the details here and parents see the upda"}>{"Change the details here and parents see the update in their portal immediately."}</EditableText>
               </div>
               <div className="session-editor-fields">
-                <label>
-                  Title
-                  <input
+                <label> <T>{"Title"}</T> <input
                     value={sessionDraft.title}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
@@ -1175,9 +1151,7 @@ export default function CoachPortal() {
                     placeholder="MSA Member Session"
                   />
                 </label>
-                <label>
-                  Weekly day
-                  <select
+                <label> <T>{"Weekly day"}</T> <select
                     value={sessionDraft.weekly_day}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
@@ -1186,19 +1160,17 @@ export default function CoachPortal() {
                       }))
                     }
                   >
-                    <option value="">Choose a day</option>
-                    <option value="0">Sunday</option>
-                    <option value="1">Monday</option>
-                    <option value="2">Tuesday</option>
-                    <option value="3">Wednesday</option>
-                    <option value="4">Thursday</option>
-                    <option value="5">Friday</option>
-                    <option value="6">Saturday</option>
+                    <option value=""> <T>{"Choose a day"}</T> </option>
+                    <option value="0"> <T>{"Sunday"}</T> </option>
+                    <option value="1"> <T>{"Monday"}</T> </option>
+                    <option value="2"> <T>{"Tuesday"}</T> </option>
+                    <option value="3"> <T>{"Wednesday"}</T> </option>
+                    <option value="4"> <T>{"Thursday"}</T> </option>
+                    <option value="5"> <T>{"Friday"}</T> </option>
+                    <option value="6"> <T>{"Saturday"}</T> </option>
                   </select>
                 </label>
-                <label>
-                  Time
-                  <input
+                <label> <T>{"Time"}</T> <input
                     type="time"
                     value={sessionDraft.start_time}
                     onChange={(event) =>
@@ -1209,9 +1181,7 @@ export default function CoachPortal() {
                     }
                   />
                 </label>
-                <label className="session-location-field">
-                  Location
-                  <input
+                <label className="session-location-field"> <T>{"Location"}</T> <input
                     value={sessionDraft.location}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
@@ -1235,24 +1205,19 @@ export default function CoachPortal() {
                     className="text-button"
                     onClick={clearNextSession}
                     disabled={busy}
-                  >
-                    Clear primary
-                  </button>
+                  > <T>{"Clear primary"}</T> </button>
                 )}
               </div>
             </section>
             <section className="next-session-editor secondary-session-editor">
               <div>
                 <p className="eyebrow">
-                  <span /> Secondary schedule
-                </p>
+                  <span /> <T>{"Secondary schedule"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.17" label={"SECONDARY SESSION"}>{"SECONDARY SESSION"}</EditableText>
                 <EditableText as="p" contentKey="coach.text.18" label={"Set the second consistent weekly session. Add-on"}>{"Set the second consistent weekly session. Add-ons stay optional below."}</EditableText>
               </div>
               <div className="session-editor-fields">
-                <label>
-                  Title
-                  <input
+                <label> <T>{"Title"}</T> <input
                     value={secondaryDraft.title}
                     onChange={(event) =>
                       setSecondaryDraft((draft) => ({
@@ -1263,9 +1228,7 @@ export default function CoachPortal() {
                     placeholder="MSA Secondary Session"
                   />
                 </label>
-                <label>
-                  Weekly day
-                  <select
+                <label> <T>{"Weekly day"}</T> <select
                     value={secondaryDraft.weekly_day}
                     onChange={(event) =>
                       setSecondaryDraft((draft) => ({
@@ -1274,19 +1237,17 @@ export default function CoachPortal() {
                       }))
                     }
                   >
-                    <option value="">Choose a day</option>
-                    <option value="0">Sunday</option>
-                    <option value="1">Monday</option>
-                    <option value="2">Tuesday</option>
-                    <option value="3">Wednesday</option>
-                    <option value="4">Thursday</option>
-                    <option value="5">Friday</option>
-                    <option value="6">Saturday</option>
+                    <option value=""> <T>{"Choose a day"}</T> </option>
+                    <option value="0"> <T>{"Sunday"}</T> </option>
+                    <option value="1"> <T>{"Monday"}</T> </option>
+                    <option value="2"> <T>{"Tuesday"}</T> </option>
+                    <option value="3"> <T>{"Wednesday"}</T> </option>
+                    <option value="4"> <T>{"Thursday"}</T> </option>
+                    <option value="5"> <T>{"Friday"}</T> </option>
+                    <option value="6"> <T>{"Saturday"}</T> </option>
                   </select>
                 </label>
-                <label>
-                  Time
-                  <input
+                <label> <T>{"Time"}</T> <input
                     type="time"
                     value={secondaryDraft.start_time}
                     onChange={(event) =>
@@ -1297,9 +1258,7 @@ export default function CoachPortal() {
                     }
                   />
                 </label>
-                <label className="session-location-field">
-                  Location
-                  <input
+                <label className="session-location-field"> <T>{"Location"}</T> <input
                     value={secondaryDraft.location}
                     onChange={(event) =>
                       setSecondaryDraft((draft) => ({
@@ -1323,24 +1282,19 @@ export default function CoachPortal() {
                     className="text-button"
                     onClick={clearSecondarySession}
                     disabled={busy}
-                  >
-                    Clear secondary
-                  </button>
+                  > <T>{"Clear secondary"}</T> </button>
                 )}
               </div>
             </section>
             <section className="addon-session-editor">
               <div>
                 <p className="eyebrow">
-                  <span /> Add-on reservations
-                </p>
+                  <span /> <T>{"Add-on reservations"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.19" label={"OTHER SESSIONS RESERVED"}>{"OTHER SESSIONS RESERVED"}</EditableText>
                 <EditableText as="p" contentKey="coach.text.20" label={"Reserve extra sessions requested by the family. "}>{"Reserve extra sessions requested by the family. They appear below the primary session in their portal."}</EditableText>
               </div>
               <div className="session-editor-fields">
-                <label>
-                  Schedule
-                  <select
+                <label> <T>{"Schedule"}</T> <select
                     value={addonDraft.schedule_type}
                     onChange={(event) =>
                       setAddonDraft((draft) => ({
@@ -1350,13 +1304,11 @@ export default function CoachPortal() {
                       }))
                     }
                   >
-                    <option value="one_time">One-time add-on</option>
-                    <option value="weekly">Consistent weekly add-on</option>
+                    <option value="one_time"> <T>{"One-time add-on"}</T> </option>
+                    <option value="weekly"> <T>{"Consistent weekly add-on"}</T> </option>
                   </select>
                 </label>
-                <label>
-                  Title
-                  <input
+                <label> <T>{"Title"}</T> <input
                     value={addonDraft.title}
                     onChange={(event) =>
                       setAddonDraft((draft) => ({
@@ -1368,9 +1320,7 @@ export default function CoachPortal() {
                   />
                 </label>
                 {addonDraft.schedule_type === "weekly" ? (
-                  <label>
-                    Weekly day
-                    <select
+                  <label> <T>{"Weekly day"}</T> <select
                       value={addonDraft.weekly_day}
                       onChange={(event) =>
                         setAddonDraft((draft) => ({
@@ -1379,7 +1329,7 @@ export default function CoachPortal() {
                         }))
                       }
                     >
-                      <option value="">Choose a day</option>
+                      <option value=""> <T>{"Choose a day"}</T> </option>
                       {weekDays.map((day, index) => (
                         <option value={index} key={day}>
                           {day}
@@ -1388,9 +1338,7 @@ export default function CoachPortal() {
                     </select>
                   </label>
                 ) : (
-                  <label>
-                    Date
-                    <input
+                  <label> <T>{"Date"}</T> <input
                       type="date"
                       value={addonDraft.session_date}
                       onChange={(event) =>
@@ -1402,9 +1350,7 @@ export default function CoachPortal() {
                     />
                   </label>
                 )}
-                <label>
-                  Time
-                  <input
+                <label> <T>{"Time"}</T> <input
                     type="time"
                     value={addonDraft.start_time}
                     onChange={(event) =>
@@ -1415,9 +1361,7 @@ export default function CoachPortal() {
                     }
                   />
                 </label>
-                <label className="session-location-field">
-                  Location
-                  <input
+                <label className="session-location-field"> <T>{"Location"}</T> <input
                     value={addonDraft.location}
                     onChange={(event) =>
                       setAddonDraft((draft) => ({
@@ -1431,8 +1375,7 @@ export default function CoachPortal() {
               </div>
               <div className="session-editor-actions">
                 <button onClick={saveAddonSession} disabled={busy}>
-                  <CalendarDays size={16} /> Reserve add-on
-                </button>
+                  <CalendarDays size={16} /> <T>{"Reserve add-on"}</T> </button>
               </div>
               {addonSessions.length > 0 && (
                 <div className="coach-addon-list">
@@ -1444,7 +1387,7 @@ export default function CoachPortal() {
                             ? `${weekDays[session.weekly_day]} · EVERY WEEK`
                             : new Date(
                                 session.session_date + "T12:00:00",
-                              ).toLocaleDateString("en-US", {
+                              ).toLocaleDateString(locale, {
                                 weekday: "short",
                                 month: "short",
                                 day: "numeric",
@@ -1453,7 +1396,7 @@ export default function CoachPortal() {
                         <span>
                           {new Date(
                             "1970-01-01T" + session.start_time,
-                          ).toLocaleTimeString("en-US", {
+                          ).toLocaleTimeString(locale, {
                             hour: "numeric",
                             minute: "2-digit",
                           })}{" "}
@@ -1465,9 +1408,7 @@ export default function CoachPortal() {
                         className="text-button"
                         onClick={() => clearAddonSession(session.id)}
                         disabled={busy}
-                      >
-                        Remove
-                      </button>
+                      > <T>{"Remove"}</T> </button>
                     </div>
                   ))}
                 </div>
@@ -1476,8 +1417,7 @@ export default function CoachPortal() {
             <section className="coach-note-panel">
               <div>
                 <p className="eyebrow">
-                  <span /> One coach note
-                </p>
+                  <span /> <T>{"One coach note"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.21" label={"Family update"}>{"Family update"}</EditableText>
                 <EditableText as="p" contentKey="coach.text.22" label={"This is the single note parents see in their por"}>{"This is the single note parents see in their portal."}</EditableText>
               </div>
@@ -1491,14 +1431,12 @@ export default function CoachPortal() {
                 onClick={saveOverallNote}
                 disabled={busy || !overallNote.trim()}
               >
-                <Save size={16} /> Save coach note
-              </button>
+                <Save size={16} /> <T>{"Save coach note"}</T> </button>
             </section>
             <section className="media-panel">
               <div>
                 <p className="eyebrow">
-                  <span /> Permanent media
-                </p>
+                  <span /> <T>{"Permanent media"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.23" label={"Add a gallery photo or video"}>{"Add a gallery photo or video"}</EditableText>
                 <EditableText as="p" contentKey="coach.text.24" label={"Uploads stay linked to this skater until the fam"}>{"Uploads stay linked to this skater until the family account is deleted."}</EditableText>
               </div>
@@ -1534,8 +1472,7 @@ export default function CoachPortal() {
               <div className="coach-section-title">
                 <div>
                   <p className="eyebrow">
-                    <span /> Main trick checklist
-                  </p>
+                    <span /> <T>{"Main trick checklist"}</T> </p>
                   <EditableText as="h2" contentKey="coach.text.25" label={"Update the roadmap"}>{"Update the roadmap"}</EditableText>
                 </div>
                 <div className="coach-section-actions">
@@ -1558,23 +1495,20 @@ export default function CoachPortal() {
                       <CheckCircle2 />
                       <b>{item.tricks?.name}</b>
                     </div>
-                    <label>
-                      Status
-                      <select
+                    <label> <T>{"Status"}</T> <select
                         value={item.status}
                         onChange={(event) =>
                           edit(item.trick_id, { status: event.target.value })
                         }
                       >
-                        <option value="not_started">Not started</option>
-                        <option value="learning">Learning</option>
-                        <option value="landed">Landed</option>
-                        <option value="consistent">Consistent</option>
-                        <option value="mastered">Mastered</option>
+                        <option value="not_started"> <T>{"Not started"}</T> </option>
+                        <option value="learning"> <T>{"Learning"}</T> </option>
+                        <option value="landed"> <T>{"Landed"}</T> </option>
+                        <option value="consistent"> <T>{"Consistent"}</T> </option>
+                        <option value="mastered"> <T>{"Mastered"}</T> </option>
                       </select>
                     </label>
-                    <label>
-                      Progress <b>{item.progress}%</b>
+                    <label> <T>{"Progress"}</T> <b>{item.progress}%</b>
                       <input
                         type="range"
                         min="0"
@@ -1588,9 +1522,7 @@ export default function CoachPortal() {
                         }
                       />
                     </label>
-                    <label>
-                      Skill note
-                      <textarea
+                    <label> <T>{"Skill note"}</T> <textarea
                         value={item.coach_note}
                         onChange={(event) =>
                           edit(item.trick_id, {
@@ -1601,8 +1533,7 @@ export default function CoachPortal() {
                       />
                     </label>
                     <button onClick={() => save(item)}>
-                      <Save size={16} /> Save skill update
-                    </button>
+                      <Save size={16} /> <T>{"Save skill update"}</T> </button>
                   </article>
                 ))}
               </div>
@@ -1611,7 +1542,7 @@ export default function CoachPortal() {
         )}
         {message && (
           <div className="coach-toast" role="status">
-            {message}
+            {t(message)}
           </div>
         )}
       </div>

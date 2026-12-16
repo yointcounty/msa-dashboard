@@ -1,4 +1,5 @@
 "use client";
+import { T } from "../language-provider";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -51,9 +52,7 @@ export default function CoachLayout({ children }: { children: React.ReactNode })
             textDecoration: "none",
             boxShadow: "0 8px 28px rgba(0,0,0,.18)",
           }}
-        >
-          Coach Profiles
-        </Link>
+        > <T>{"Coach Profiles"}</T> </Link>
       )}
     </>
   );

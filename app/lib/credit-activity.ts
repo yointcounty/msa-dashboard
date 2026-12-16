@@ -27,8 +27,8 @@ export function visibleCreditActivity(rows: CreditActivity[], period: ReturnType
   };
 }
 
-export function activityDate(row: CreditActivity) {
-  return new Date(row.starts_at || `${row.session_date}T12:00:00Z`).toLocaleString("en-US", {
+export function activityDate(row: CreditActivity, locale = "en-US") {
+  return new Date(row.starts_at || `${row.session_date}T12:00:00Z`).toLocaleString(locale, {
     timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", year: "numeric",
     ...(row.starts_at ? { hour: "numeric" as const, minute: "2-digit" as const } : {}),
   });

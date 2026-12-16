@@ -7,6 +7,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, Fr
 import { supabase } from "./lib/supabase";
 import { emptyContent, normalizeContent, type PortalContent, type PhotoEdit } from "./lib/portal-content";
 import "./portal-editor.css";
+import { useLanguage } from "./language-provider";
 
 type Item = { key: string; kind: string; label: string; original: string };
 type Revision = { version: number; content: unknown; created_at: string };
@@ -22,8 +23,10 @@ export function VisibleSectionLink({ sectionKey, children, ...props }: React.Com
 export function EditableText({ contentKey, label, children, as: Tag = "span", accentLast = false, accentPrefix = "", ...props }: HTMLAttributes<HTMLElement> & {
   contentKey: string; label?: string; children: string; as?: "span" | "p" | "h1" | "h2" | "h3" | "em" | "b" | "small" | "strong"; accentLast?: boolean; accentPrefix?: string;
 }) {
-  const { content } = useContext(ContentContext);
-  const text = content.texts[contentKey] ?? children;
+  const { content, editing } = useContext(ContentContext);
+  const { t } = useLanguage();
+  const original = content.texts[contentKey] ?? children;
+  const text = editing ? original : t(original);
   const lines = text.split("\n");
   return <Tag {...props} data-portal-key={contentKey} data-portal-kind="text" data-portal-label={label || contentKey} data-portal-default={children}>
     {accentLast ? lines.map((line, i) => <Fragment key={i}>{i > 0 && <br />}{i === lines.length - 1 ? <>{accentPrefix && line.startsWith(accentPrefix) ? <>{accentPrefix}<em>{line.slice(accentPrefix.length)}</em></> : <em>{line}</em>}</> : line}</Fragment>) : text}

@@ -1,4 +1,5 @@
 "use client";
+import { T, useLanguage } from "../language-provider";
 
 import Link from "next/link";
 import { EditableText } from "../portal-editor";
@@ -83,6 +84,7 @@ const weeklyDayLabel = (day: number | null) =>
     : weekDays[day] || "Weekly day";
 
 export default function Dashboard() {
+  const { t, locale, language } = useLanguage();
   const router = useRouter();
   const [account, setAccount] = useState<ParentAccount | null>(null);
   const [trickProgress, setTrickProgress] = useState<ProgressItem[]>([]);
@@ -241,7 +243,7 @@ export default function Dashboard() {
   }, [router]);
 
   function notify(message: string) {
-    setToast(message);
+    setToast(t(message));
     window.setTimeout(() => setToast(""), 2600);
   }
   async function installApp() {
@@ -260,7 +262,7 @@ export default function Dashboard() {
 
   function messageCoach() {
     const body = encodeURIComponent(
-      `Hi JT, I have a question about ${childName}'s MSA progress.`,
+      language === "es" ? `Hola JT, tengo una pregunta sobre el progreso de ${childName} en MSA.` : `Hi JT, I have a question about ${childName}'s MSA progress.`,
     );
     window.location.href = `sms:+17863947314?body=${body}`;
   }
@@ -344,20 +346,20 @@ export default function Dashboard() {
     coachNote?.body ||
     "Your coach will add one overall checklist note after the next session.";
   const sessionDay = nextSession
-    ? weeklyDayLabel(nextSession.weekly_day).toUpperCase()
-    : "TBD";
+    ? t(weeklyDayLabel(nextSession.weekly_day)).toUpperCase()
+    : t("TBD");
   const sessionTime = nextSession
     ? new Date("1970-01-01T" + nextSession.start_time).toLocaleTimeString(
-        "en-US",
+        locale,
         { hour: "numeric", minute: "2-digit" },
       )
-    : "Set by your coach";
+    : t("Set by your coach");
 
   return (
     <main className="dashboard">
       <nav className="dash-nav">
         <Link href="/" className="brand-lockup">
-          <span className="brand-mark">MSA</span>
+          <span className="brand-mark"> <T>{"MSA"}</T> </span>
           <span>
             <EditableText as="b" contentKey="dashboard.text.0" label="MIAMI SKATE">{"MIAMI SKATE"}</EditableText>
             <EditableText as="small" contentKey="dashboard.text.1" label="SKATER PORTAL">{"SKATER PORTAL"}</EditableText>
@@ -365,43 +367,35 @@ export default function Dashboard() {
         </Link>
         <div className="dash-user">
           <button className="install-nav-button" onClick={installApp}>
-            <Download size={16} /> Install app
-          </button>
+            <Download size={16} /> <T>{"Install app"}</T> </button>
           <span>{account.parentName}</span>
           <button
             onClick={async () => {
               await signOut();
               router.push("/");
             }}
-          >
-            Sign out
-          </button>
+          > <T>{"Sign out"}</T> </button>
         </div>
       </nav>
       <div className="dash-main">
         <header className="dash-greeting">
           <div>
             <p className="eyebrow">
-              <span /> Family dashboard
-            </p>
-            <h1>HEY, {account.parentName.split(" ")[0]}!</h1>
-            <p>
-              Here&apos;s what&apos;s happening with {account.childName} at MSA.
-            </p>
+              <span /> <T>{"Family dashboard"}</T> </p>
+            <h1> <T>{"HEY,"}</T> {account.parentName.split(" ")[0]}!</h1>
+            <p> <T>{"Here's what's happening with"}</T> {account.childName} <T>{"at MSA."}</T> </p>
           </div>
           <a
             className="button button-small"
             href={
               "sms:+17863947314?body=" +
               encodeURIComponent(
-                "Hi JT, I would like to book a skate session for " +
+                (language === "es" ? "Hola JT, quisiera reservar una sesión para " : "Hi JT, I would like to book a skate session for ") +
                   account.childName +
                   ".",
               )
             }
-          >
-            Book a session
-          </a>
+          > <T>{"Book a session"}</T> </a>
         </header>
         <section className="install-app-card">
           <div className="install-app-icon">
@@ -410,13 +404,10 @@ export default function Dashboard() {
           <div>
             <EditableText as="small" contentKey="dashboard.text.2" label="NEW">{"NEW"}</EditableText>
             <EditableText as="b" contentKey="dashboard.text.3" label="Take the MSA portal with you">{"Take the MSA portal with you"}</EditableText>
-            <span>
-              Install it on your home screen for quick access to every update.
-            </span>
+            <span> <T>{"Install it on your home screen for quick access to every update."}</T> </span>
           </div>
           <button className="button button-small" onClick={installApp}>
-            <Download size={17} /> Install
-          </button>
+            <Download size={17} /> <T>{"Install"}</T> </button>
         </section>
         <section className="dashboard-grid">
           <SessionCredits key={account.skaterId} skaterId={account.skaterId} />
@@ -430,12 +421,11 @@ export default function Dashboard() {
             </div>
             {nextSession ? (
               <div className="primary-session-block">
-                <div className="session-label">PRIMARY SESSION</div>
+                <div className="session-label"> <T>{"PRIMARY SESSION"}</T> </div>
                 <div className="session-info">
                   <div>
                     <div className="session-date">
-                      {sessionDay} · EVERY WEEK
-                    </div>
+                      {sessionDay} <T>{"· EVERY WEEK"}</T> </div>
                     <p>
                       {sessionTime} · {nextSession.location}
                     </p>
@@ -447,26 +437,22 @@ export default function Dashboard() {
             ) : (
               <div className="session-empty">
                 <EditableText as="p" contentKey="dashboard.text.6" label="Your primary session is not scheduled yet.">{"Your primary session is not scheduled yet."}</EditableText>
-                <span>
-                  Check back here for the weekly day, time, and location.
-                </span>
+                <span> <T>{"Check back here for the weekly day, time, and location."}</T> </span>
               </div>
             )}
             {secondarySession && (
               <div className="secondary-session-block">
-                <div className="session-label">SECONDARY SESSION</div>
+                <div className="session-label"> <T>{"SECONDARY SESSION"}</T> </div>
                 <div className="session-info">
                   <div>
                     <div className="session-date">
-                      {weeklyDayLabel(
+                      {t(weeklyDayLabel(
                         secondarySession.weekly_day,
-                      ).toUpperCase()}{" "}
-                      · EVERY WEEK
-                    </div>
+                      )).toUpperCase()}{" "} <T>{"· EVERY WEEK"}</T> </div>
                     <p>
                       {new Date(
                         "1970-01-01T" + secondarySession.start_time,
-                      ).toLocaleTimeString("en-US", {
+                      ).toLocaleTimeString(locale, {
                         hour: "numeric",
                         minute: "2-digit",
                       })}{" "}
@@ -480,11 +466,11 @@ export default function Dashboard() {
             )}
             {addonSessions.length > 0 && (
               <div className="reserved-sessions">
-                <div className="session-label">OTHER SESSIONS RESERVED</div>
+                <div className="session-label"> <T>{"OTHER SESSIONS RESERVED"}</T> </div>
                 {addonSessions.map((session) => {
                   const time = new Date(
                     "1970-01-01T" + session.start_time,
-                  ).toLocaleTimeString("en-US", {
+                  ).toLocaleTimeString(locale, {
                     hour: "numeric",
                     minute: "2-digit",
                   });
@@ -493,10 +479,10 @@ export default function Dashboard() {
                       <div>
                         <b>
                           {session.weekly_day !== null
-                            ? `${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][session.weekly_day]} · EVERY WEEK`
+                            ? `${t(weeklyDayLabel(session.weekly_day))} ${t("· EVERY WEEK")}`
                             : new Date(
                                 session.session_date + "T12:00:00",
-                              ).toLocaleDateString("en-US", {
+                              ).toLocaleDateString(locale, {
                                 weekday: "short",
                                 month: "short",
                                 day: "numeric",
@@ -508,7 +494,7 @@ export default function Dashboard() {
                       </div>
                       <small>
                         {session.status === "requested"
-                          ? "REQUESTED"
+                          ? t("Requested")
                           : session.title}
                       </small>
                     </div>
@@ -521,7 +507,7 @@ export default function Dashboard() {
             <EditableText as="h2" contentKey="dashboard.text.7" label="Next session">{"Next session"}</EditableText>
             <div className="session-info">
               <div>
-                <div className="session-date">SAT 15</div>
+                <div className="session-date"> <T>{"SAT 15"}</T> </div>
                 <EditableText as="p" contentKey="dashboard.text.8" label="10:00 AM · Kendall Skatepark">{"10:00 AM · Kendall Skatepark"}</EditableText>
                 <EditableText as="b" contentKey="dashboard.text.9" label="MSA Member Session">{"MSA Member Session"}</EditableText>
               </div>
@@ -536,7 +522,7 @@ export default function Dashboard() {
             <EditableText as="p" contentKey="dashboard.text.11" label="Active MSA member · All set" className="muted">{"Active MSA member · All set"}</EditableText>
             <div className="profile-focus">
               <EditableText as="small" contentKey="dashboard.text.12" label="CURRENT FOCUS">{"CURRENT FOCUS"}</EditableText>
-              <b>{currentFocus}</b>
+              <b>{t(currentFocus)}</b>
             </div>
           </div>
           <div id="milestones" className="dash-card progress-summary">
@@ -550,13 +536,13 @@ export default function Dashboard() {
             <div className="summary-metrics">
               <div>
                 <b>{overallProgress}%</b>
-                <span>overall progress</span>
+                <span> <T>{"overall progress"}</T> </span>
               </div>
               <div>
                 <b>
                   {completedSkills}/{trickProgress.length || 0}
                 </b>
-                <span>skills mastered</span>
+                <span> <T>{"skills mastered"}</T> </span>
               </div>
             </div>
             <div className="summary-bar">
@@ -594,7 +580,7 @@ export default function Dashboard() {
                             item.status.replace("_", "-")
                           }
                         >
-                          {level}
+                          {t(level)}
                         </span>
                       </div>
                       <div className="progress-bar">
@@ -608,20 +594,16 @@ export default function Dashboard() {
             <div className="checklist-coach-note">
               <MessageCircle size={18} />
               <div>
-                <small>
-                  COACH NOTE
-                  {coachNote
+                <small> <T>{"COACH NOTE"}</T> {coachNote
                     ? " · " +
-                      new Date(coachNote.created_at).toLocaleDateString()
+                      new Date(coachNote.created_at).toLocaleDateString(locale)
                     : ""}
                 </small>
-                <p>{checklistCoachNote}</p>
+                <p>{coachNote?.body || t(checklistCoachNote)}</p>
               </div>
             </div>
             <p className="coach-lock">
-              <LockKeyhole size={15} /> Progress is updated live by your MSA
-              coach after sessions.
-            </p>
+              <LockKeyhole size={15} /> <T>{"Progress is updated live by your MSA coach after sessions."}</T> </p>
           </div>
           <div className="dash-card media-gallery-card">
             <div className="card-heading-row">
@@ -629,7 +611,7 @@ export default function Dashboard() {
                 <EditableText as="small" contentKey="dashboard.text.18" label="SESSION MEDIA">{"SESSION MEDIA"}</EditableText>
                 <EditableText as="h2" contentKey="dashboard.text.19" label="Gallery">{"Gallery"}</EditableText>
               </div>
-              <span className="media-count">{mediaItems.length} saved</span>
+              <span className="media-count">{mediaItems.length} <T>{"saved"}</T> </span>
             </div>
             {mediaItems.length ? (
               <div className="media-gallery">
@@ -647,7 +629,7 @@ export default function Dashboard() {
                     <figcaption>
                       <b>{item.caption || "MSA session"}</b>
                       <small>
-                        {new Date(item.created_at).toLocaleDateString()}
+                        {new Date(item.created_at).toLocaleDateString(locale)}
                       </small>
                     </figcaption>
                   </figure>
@@ -678,7 +660,7 @@ export default function Dashboard() {
                     <div>
                       <b>{notice.message}</b>
                       <small>
-                        {new Date(notice.created_at).toLocaleDateString()}
+                        {new Date(notice.created_at).toLocaleDateString(locale)}
                       </small>
                     </div>
                   </div>
@@ -692,14 +674,11 @@ export default function Dashboard() {
             <EditableText as="h2" contentKey="dashboard.text.24" label="Quick actions">{"Quick actions"}</EditableText>
             <div className="quick-actions">
               <button onClick={messageCoach}>
-                <MessageCircle size={20} /> Message coach
-              </button>
+                <MessageCircle size={20} /> <T>{"Message coach"}</T> </button>
               <button onClick={addReminder}>
-                <CalendarPlus size={20} /> Add reminder
-              </button>
+                <CalendarPlus size={20} /> <T>{"Add reminder"}</T> </button>
               <button onClick={viewMilestones}>
-                <CheckCircle2 size={20} /> View milestones
-              </button>
+                <CheckCircle2 size={20} /> <T>{"View milestones"}</T> </button>
               <button
                 onClick={() =>
                   window.open(
@@ -708,8 +687,7 @@ export default function Dashboard() {
                   )
                 }
               >
-                <ShoppingBag size={20} /> MSA gear
-              </button>
+                <ShoppingBag size={20} /> <T>{"MSA gear"}</T> </button>
             </div>
           </div>
         </section>
@@ -738,29 +716,23 @@ export default function Dashboard() {
               <Smartphone />
             </div>
             <p className="eyebrow">
-              <span /> Install MSA
-            </p>
+              <span /> <T>{"Install MSA"}</T> </p>
             <EditableText as="h2" contentKey="dashboard.text.25" label="ADD IT TO YOUR HOME SCREEN." id="install-title">{"ADD IT TO YOUR HOME SCREEN."}</EditableText>
             {isIos ? (
               <ol>
-                <li>
-                  Tap the <EditableText as="b" contentKey="dashboard.text.26" label="Share">{"Share"}</EditableText> button <Share2 size={17} />.
+                <li> <T>{"Tap the"}</T> <EditableText as="b" contentKey="dashboard.text.26" label="Share">{"Share"}</EditableText> <T>{"button"}</T> <Share2 size={17} />.
                 </li>
-                <li>
-                  Scroll and choose <EditableText as="b" contentKey="dashboard.text.27" label="Add to Home Screen">{"Add to Home Screen"}</EditableText>.
+                <li> <T>{"Scroll and choose"}</T> <EditableText as="b" contentKey="dashboard.text.27" label="Add to Home Screen">{"Add to Home Screen"}</EditableText>.
                 </li>
-                <li>
-                  Tap <EditableText as="b" contentKey="dashboard.text.28" label="Add">{"Add"}</EditableText>.
+                <li> <T>{"Tap"}</T> <EditableText as="b" contentKey="dashboard.text.28" label="Add">{"Add"}</EditableText>.
                 </li>
               </ol>
             ) : (
               <ol>
-                <li>Open your browser menu.</li>
-                <li>
-                  Choose <EditableText as="b" contentKey="dashboard.text.29" label="Install app">{"Install app"}</EditableText> or <EditableText as="b" contentKey="dashboard.text.30" label="Add to Home screen">{"Add to Home screen"}</EditableText>.
+                <li> <T>{"Open your browser menu."}</T> </li>
+                <li> <T>{"Choose"}</T> <EditableText as="b" contentKey="dashboard.text.29" label="Install app">{"Install app"}</EditableText> <T>{"or"}</T> <EditableText as="b" contentKey="dashboard.text.30" label="Add to Home screen">{"Add to Home screen"}</EditableText>.
                 </li>
-                <li>
-                  Confirm <EditableText as="b" contentKey="dashboard.text.31" label="Install">{"Install"}</EditableText>.
+                <li> <T>{"Confirm"}</T> <EditableText as="b" contentKey="dashboard.text.31" label="Install">{"Install"}</EditableText>.
                 </li>
               </ol>
             )}
@@ -770,7 +742,7 @@ export default function Dashboard() {
       )}
       {toast && (
         <div className="toast" role="status">
-          {toast}
+          {t(toast)}
         </div>
       )}
     </main>

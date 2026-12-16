@@ -1,4 +1,5 @@
 "use client";
+import { T } from "../../language-provider";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -153,15 +154,15 @@ export default function CoachTeamPage() {
   }
 
   if (authorized === null) {
-    return <main style={{ padding: 24 }}>Loading coach profiles…</main>;
+    return <main style={{ padding: 24 }}> <T>{"Loading coach profiles…"}</T> </main>;
   }
 
   if (!authorized) {
     return (
       <main style={{ padding: 24, maxWidth: 720, margin: "0 auto" }}>
-        <h1>Head coach access only</h1>
-        <p>This page is available only from the JT head coach account.</p>
-        <Link href="/coach">Back to coach portal</Link>
+        <h1> <T>{"Head coach access only"}</T> </h1>
+        <p> <T>{"This page is available only from the JT head coach account."}</T> </p>
+        <Link href="/coach"> <T>{"Back to coach portal"}</T> </Link>
       </main>
     );
   }
@@ -187,27 +188,17 @@ export default function CoachTeamPage() {
             marginBottom: 22,
           }}
         >
-          <ArrowLeft size={17} /> Back to coach portal
-        </Link>
+          <ArrowLeft size={17} /> <T>{"Back to coach portal"}</T> </Link>
 
         <div style={{ marginBottom: 24 }}>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <ShieldCheck size={24} />
-            <strong style={{ fontSize: 13, letterSpacing: ".08em" }}>
-              JT HEAD COACH
-            </strong>
+            <strong style={{ fontSize: 13, letterSpacing: ".08em" }}> <T>{"JT HEAD COACH"}</T> </strong>
           </div>
           <h1
             style={{ fontSize: "clamp(32px,6vw,58px)", margin: "8px 0" }}
-          >
-            COACH PROFILES
-          </h1>
-          <p style={{ maxWidth: 680, lineHeight: 1.55, margin: 0 }}>
-            Coaches who activate through the MSA coach portal appear here. New
-            profiles stay pending until the JT head coach approves them. Coach
-            work is now recorded automatically with the coach, action, skater,
-            and time.
-          </p>
+          > <T>{"COACH PROFILES"}</T> </h1>
+          <p style={{ maxWidth: 680, lineHeight: 1.55, margin: 0 }}> <T>{"Coaches who activate through the MSA coach portal appear here. New profiles stay pending until the JT head coach approves them. Coach work is now recorded automatically with the coach, action, skater, and time."}</T> </p>
         </div>
 
         {message && (
@@ -226,9 +217,7 @@ export default function CoachTeamPage() {
 
         <div style={{ display: "grid", gap: 12 }}>
           {items.length === 0 && (
-            <div style={{ background: "#fff", padding: 20, borderRadius: 16 }}>
-              No coach profiles yet.
-            </div>
+            <div style={{ background: "#fff", padding: 20, borderRadius: 16 }}> <T>{"No coach profiles yet."}</T> </div>
           )}
 
           {items.map((item) => {
@@ -312,9 +301,7 @@ export default function CoachTeamPage() {
                           color: "#fff",
                           fontWeight: 700,
                         }}
-                      >
-                        Approve
-                      </button>
+                      > <T>{"Approve"}</T> </button>
                       <button
                         type="button"
                         disabled={busyId === item.user_id}
@@ -326,9 +313,7 @@ export default function CoachTeamPage() {
                           background: "#fff",
                           fontWeight: 700,
                         }}
-                      >
-                        Decline
-                      </button>
+                      > <T>{"Decline"}</T> </button>
                     </div>
                   )}
                 </div>
@@ -349,12 +334,9 @@ export default function CoachTeamPage() {
                         fontSize: 13,
                       }}
                     >
-                      <Activity size={15} /> RECENT WORK
-                    </strong>
+                      <Activity size={15} /> <T>{"RECENT WORK"}</T> </strong>
                     {recent.length === 0 ? (
-                      <p style={{ margin: "8px 0 0", fontSize: 13 }}>
-                        No recorded portal work yet.
-                      </p>
+                      <p style={{ margin: "8px 0 0", fontSize: 13 }}> <T>{"No recorded portal work yet."}</T> </p>
                     ) : (
                       <div style={{ display: "grid", gap: 7, marginTop: 9 }}>
                         {recent.map((entry) => (
@@ -387,12 +369,9 @@ export default function CoachTeamPage() {
             }}
           >
             <Activity size={22} />
-            <h2 style={{ margin: 0, fontSize: 24 }}>Coach Activity Log</h2>
+            <h2 style={{ margin: 0, fontSize: 24 }}> <T>{"Coach Activity Log"}</T> </h2>
           </div>
-          <p style={{ margin: "0 0 14px", lineHeight: 1.5, maxWidth: 700 }}>
-            Read-only history of coach work inside the portal. New actions are
-            recorded automatically and do not replace or alter client data.
-          </p>
+          <p style={{ margin: "0 0 14px", lineHeight: 1.5, maxWidth: 700 }}> <T>{"Read-only history of coach work inside the portal. New actions are recorded automatically and do not replace or alter client data."}</T> </p>
 
           <div
             role="region"
@@ -409,10 +388,7 @@ export default function CoachTeamPage() {
             }}
           >
             {activity.length === 0 && (
-              <div style={{ background: "#fff", padding: 18, borderRadius: 14 }}>
-                No coach activity has been recorded yet. New work will appear
-                here automatically.
-              </div>
+              <div style={{ background: "#fff", padding: 18, borderRadius: 14 }}> <T>{"No coach activity has been recorded yet. New work will appear here automatically."}</T> </div>
             )}
             {activity.map((entry) => {
               const coach = coachById.get(entry.actor_user_id);

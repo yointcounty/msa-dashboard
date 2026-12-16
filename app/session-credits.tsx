@@ -1,4 +1,5 @@
 "use client";
+import { T, useLanguage } from "./language-provider";
 
 import { useEffect, useState } from "react";
 import { supabase } from "./lib/supabase";
@@ -16,11 +17,12 @@ type CreditRevision = {
 };
 type SyncStatus = { checked_at: string; state: string; message: string };
 type SyncReview = { source_key: string; reason: string };
-const reviewedDate = (value: string) => new Date(value).toLocaleDateString("en-US", {
+const reviewedDate = (value: string, locale = "en-US") => new Date(value).toLocaleDateString(locale, {
   month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York",
 });
 
 export default function SessionCredits({ skaterId, coaching = false }: { skaterId: string; coaching?: boolean }) {
+  const { t, locale } = useLanguage();
   const [revision, setRevision] = useState<CreditRevision | null>(null);
   const [history, setHistory] = useState<CreditRevision[]>([]);
   const [loading, setLoading] = useState(true);
@@ -149,36 +151,36 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
   const activityLists = visibleCreditActivity(activity, activityPeriod);
   return (
     <section className={`dash-card session-credit-card${coaching ? " session-credit-coach" : ""}`} aria-label="Session credits">
-      <small>YOUR SESSION CREDITS</small>
-      <h2>Session credits</h2>
-      {loading ? <p role="status">Checking credits…</p> : error ? <div role="alert"><p>{error}</p><button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry credits</button></div> : <>
+      <small> <T>{"YOUR SESSION CREDITS"}</T> </small>
+      <h2> <T>{"Session credits"}</T> </h2>
+      {loading ? <p role="status"> <T>{"Checking credits…"}</T> </p> : error ? <div role="alert"><p>{t(error)}</p><button type="button" onClick={() => setRefresh((value) => value + 1)}> <T>{"Retry credits"}</T> </button></div> : <>
         {revision?.status === "verified" ? <div className="credit-metrics">
-          <div><b>{revision.available}</b><span>available to book</span></div>
-          <div><b>{revision.reserved}</b><span>already reserved</span></div>
-        </div> : <p className="credit-review">Balance needs coach review</p>}
-        <p>{revision?.parent_note || "Your coach will confirm your purchased session credits here."}</p>
-        <p className="credit-asof">{syncStatus ? `Square checks once daily · Last checked ${new Date(syncStatus.checked_at).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET` : "Coach-reviewed balance. Automatic Square updates are not enabled for this skater."}</p>
-        {syncStatus && <p className="credit-policy">{syncDelayed ? "Square updates are delayed. Your last saved balance is shown; contact your coach before relying on it." : syncStatus.message}</p>}
-        <p className="credit-policy">Canceled sessions do not use credits. Reserved sessions are not deducted again when completed.</p>
-        {activityLoading ? <p role="status">Loading session dates…</p> : activityError ? <p role="alert">Session dates could not be loaded. Your saved balance is unchanged. <button type="button" onClick={() => setRefresh((value) => value + 1)}>Retry session dates</button></p> : <>
+          <div><b>{revision.available}</b><span> <T>{"available to book"}</T> </span></div>
+          <div><b>{revision.reserved}</b><span> <T>{"already reserved"}</T> </span></div>
+        </div> : <p className="credit-review"> <T>{"Balance needs coach review"}</T> </p>}
+        <p>{revision?.parent_note || t("Your coach will confirm your purchased session credits here.")}</p>
+        <p className="credit-asof">{syncStatus ? `${t("Square checks once daily · Last checked")} ${new Date(syncStatus.checked_at).toLocaleString(locale, { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} ET` : t("Coach-reviewed balance. Automatic Square updates are not enabled for this skater.")}</p>
+        {syncStatus && <p className="credit-policy">{syncDelayed ? t("Square updates are delayed. Your last saved balance is shown; contact your coach before relying on it.") : t(syncStatus.message)}</p>}
+        <p className="credit-policy"> <T>{"Canceled sessions do not use credits. Reserved sessions are not deducted again when completed."}</T> </p>
+        {activityLoading ? <p role="status"> <T>{"Loading session dates…"}</T> </p> : activityError ? <p role="alert"> <T>{"Session dates could not be loaded. Your saved balance is unchanged."}</T> <button type="button" onClick={() => setRefresh((value) => value + 1)}> <T>{"Retry session dates"}</T> </button></p> : <>
           <details className="credit-history" open>
-            <summary>Credits used this month{activityLists.used.length > 0 ? ` · ${activityLists.used.reduce((sum, row) => sum + row.credits, 0)} verified` : ""}</summary>
+            <summary> <T>{"Credits used this month"}</T> {activityLists.used.length > 0 ? ` · ${activityLists.used.reduce((sum, row) => sum + row.credits, 0)} ${t("Verified").toLowerCase()}` : ""}</summary>
             <div>{activityLists.used.length > 0 ? activityLists.used.map((row) => <p key={row.booking_id}>
-              <b>{activityDate(row)}</b><br />{row.credits} {row.credits === 1 ? "credit" : "credits"} used · {row.description}
-              {row.source === "coach_review" && <><br /><small>Coach-confirmed {reviewedDate(row.verified_at)}</small></>}
-            </p>) : <p>No verified credit-use records for this month.</p>}</div>
+              <b>{activityDate(row, locale)}</b><br />{row.credits} {t(row.credits === 1 ? "credit" : "credits")} <T>{"used ·"}</T> {row.description}
+              {row.source === "coach_review" && <><br /><small> <T>{"Coach-confirmed"}</T> {reviewedDate(row.verified_at, locale)}</small></>}
+            </p>) : <p> <T>{"No verified credit-use records for this month."}</T> </p>}</div>
           </details>
           <details className="credit-history" open>
-            <summary>Reserved dates · next 3 months</summary>
+            <summary> <T>{"Reserved dates · next 3 months"}</T> </summary>
             <div>{activityLists.reserved.length > 0 ? activityLists.reserved.map((row) => <p key={row.booking_id}>
-              <b>{activityDate(row)}</b><br />{row.credits} {row.credits === 1 ? "credit" : "credits"} reserved · {row.description}
-              {row.source === "coach_review" && <><br /><small>Coach-confirmed {reviewedDate(row.verified_at)}</small></>}
-            </p>) : <p>No confirmed reserved dates on record in the next three months.</p>}</div>
+              <b>{activityDate(row, locale)}</b><br />{row.credits} {t(row.credits === 1 ? "credit" : "credits")} <T>{"reserved ·"}</T> {row.description}
+              {row.source === "coach_review" && <><br /><small> <T>{"Coach-confirmed"}</T> {reviewedDate(row.verified_at, locale)}</small></>}
+            </p>) : <p> <T>{"No confirmed reserved dates on record in the next three months."}</T> </p>}</div>
           </details>
-          <p className="credit-policy">Verified records only. Canceled sessions are excluded. Coach-confirmed recurring dates are saved snapshots; later changes need coach review because Square does not send recurring appointments.</p>
+          <p className="credit-policy"> <T>{"Verified records only. Canceled sessions are excluded. Coach-confirmed recurring dates are saved snapshots; later changes need coach review because Square does not send recurring appointments."}</T> </p>
         </>}
-        {coaching && privateReason && <details className="credit-reconciliation"><summary>Head coach reconciliation notes</summary><p>{privateReason}</p></details>}
-        {coaching && headCoach && syncReviews.length > 0 && <details className="credit-history"><summary>Square items needing review ({syncReviews.length})</summary><div>{syncReviews.map((item) => <p key={item.source_key}>{item.reason}</p>)}</div></details>}
+        {coaching && privateReason && <details className="credit-reconciliation"><summary> <T>{"Head coach reconciliation notes"}</T> </summary><p>{privateReason}</p></details>}
+        {coaching && headCoach && syncReviews.length > 0 && <details className="credit-history"><summary> <T>{"Square items needing review ("}</T> {syncReviews.length})</summary><div>{syncReviews.map((item) => <p key={item.source_key}>{item.reason}</p>)}</div></details>}
         {coaching && headCoach && <details className="credit-editor" onToggle={(event) => {
           const open = event.currentTarget.open;
           setEditing(open);
@@ -189,19 +191,19 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
             setReserved(revision?.reserved == null ? "" : String(revision.reserved));
             setNote(revision?.parent_note || ""); setReason("");
           }
-        }}><summary>Update credit balance</summary>
-          <p>Confirm purchases and appointments in Square first. Weekly schedule templates do not automatically spend credits. A manual correction pauses automatic balance changes to protect your adjustment.</p>
+        }}><summary> <T>{"Update credit balance"}</T> </summary>
+          <p> <T>{"Confirm purchases and appointments in Square first. Weekly schedule templates do not automatically spend credits. A manual correction pauses automatic balance changes to protect your adjustment."}</T> </p>
           <div className="credit-fields">
-            <label>Status<select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value)}><option value="needs_review">Needs review</option><option value="verified">Verified</option></select></label>
-            <label>Available to book<input type="number" min="0" max="10000" step="1" value={available} disabled={busy || status !== "verified"} onChange={(event) => setAvailable(event.target.value)} /></label>
-            <label>Already reserved<input type="number" min="0" max="10000" step="1" value={reserved} disabled={busy || status !== "verified"} onChange={(event) => setReserved(event.target.value)} /></label>
+            <label> <T>{"Status"}</T> <select value={status} disabled={busy} onChange={(event) => setStatus(event.target.value)}><option value="needs_review"> <T>{"Needs review"}</T> </option><option value="verified"> <T>{"Verified"}</T> </option></select></label>
+            <label> <T>{"Available to book"}</T> <input type="number" min="0" max="10000" step="1" value={available} disabled={busy || status !== "verified"} onChange={(event) => setAvailable(event.target.value)} /></label>
+            <label> <T>{"Already reserved"}</T> <input type="number" min="0" max="10000" step="1" value={reserved} disabled={busy || status !== "verified"} onChange={(event) => setReserved(event.target.value)} /></label>
           </div>
-          <label>Family note<textarea maxLength={1500} value={note} disabled={busy} onChange={(event) => setNote(event.target.value)} /></label>
-          <label>Reason for update · head coach only<textarea maxLength={5000} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} placeholder="Purchase, reservation, cancellation, or correction" /></label>
-          <button type="button" disabled={busy} onClick={() => void save()}>{busy ? "Saving…" : "Save credit balance"}</button>
-          {message && <p role="status">{message}</p>}
+          <label> <T>{"Family note"}</T> <textarea maxLength={1500} value={note} disabled={busy} onChange={(event) => setNote(event.target.value)} /></label>
+          <label> <T>{"Reason for update · head coach only"}</T> <textarea maxLength={5000} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} placeholder="Purchase, reservation, cancellation, or correction" /></label>
+          <button type="button" disabled={busy} onClick={() => void save()}>{t(busy ? "Saving…" : "Save credit balance")}</button>
+          {message && <p role="status">{t(message)}</p>}
         </details>}
-        {coaching && history.length > 0 && <details className="credit-history"><summary>Credit balance history</summary><div>{history.map((item) => <p key={item.id}><b>{reviewedDate(item.reviewed_at)}</b> · {item.status === "verified" ? `${item.available} available / ${item.reserved} reserved` : "Needs review"}<br />{item.parent_note}</p>)}</div></details>}
+        {coaching && history.length > 0 && <details className="credit-history"><summary> <T>{"Credit balance history"}</T> </summary><div>{history.map((item) => <p key={item.id}><b>{reviewedDate(item.reviewed_at, locale)}</b> · {item.status === "verified" ? `${item.available} ${t("available to book")} / ${item.reserved} ${t("already reserved")}` : t("Needs review")}<br />{item.parent_note}</p>)}</div></details>}
       </>}
     </section>
   );

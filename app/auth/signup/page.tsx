@@ -1,4 +1,5 @@
 "use client";
+import { T, useLanguage } from "../../language-provider";
 import Link from "next/link";
 import { EditableText, EditablePhoto } from "../../portal-editor";
 import { useRouter } from "next/navigation";
@@ -9,6 +10,7 @@ import AuthPhotoCarousel from "../photo-carousel";
 import "../auth.css";
 
 export default function SignupPage() {
+  const { t } = useLanguage();
   const router = useRouter();
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -49,33 +51,29 @@ export default function SignupPage() {
         <div className="auth-visual-copy">
           <EditableText as="h2" contentKey="auth.signup.headline" label="signup photo headline" accentLast>{"YOUR CREW.\nYOUR PROGRESS."}</EditableText>
           <p>
-            <Check size={17} /> For currently enrolled MSA skaters and their
-            families.
-          </p>
+            <Check size={17} /> <T>{"For currently enrolled MSA skaters and their families."}</T> </p>
         </div>
       </section>
       <section className="auth-panel">
         <AuthPhotoCarousel />
         <Link href="/" className="brand-lockup">
-          <span className="brand-mark">MSA</span>
+          <span className="brand-mark"> <T>{"MSA"}</T> </span>
           <span>
             <EditableText as="b" contentKey="auth.signup.text.0" label="MIAMI SKATE">{"MIAMI SKATE"}</EditableText>
             <EditableText as="small" contentKey="auth.signup.text.1" label="SKATER PORTAL">{"SKATER PORTAL"}</EditableText>
           </span>
         </Link>
         <Link href="/" className="back-link home-button">
-          <ArrowLeft size={15} /> Home
-        </Link>
+          <ArrowLeft size={15} /> <T>{"Home"}</T> </Link>
         <div className="auth-card">
           <p className="eyebrow">
-            <span /> Enrolled members only
-          </p>
+            <span /> <T>{"Enrolled members only"}</T> </p>
           <EditableText as="h1" contentKey="auth.signup.text.2" label="ACTIVATE.">{"ACTIVATE."}</EditableText>
           <EditableText as="p" contentKey="auth.signup.text.3" label="Create private access for your enrolled skater a">{"Create private access for your enrolled skater and keep every session, milestone, and coach update in one place."}</EditableText>
           <form onSubmit={submit}>
             <div className="form-grid">
               <div className="field">
-                <label htmlFor="parentName">Parent name</label>
+                <label htmlFor="parentName"> <T>{"Parent name"}</T> </label>
                 <input
                   id="parentName"
                   name="parentName"
@@ -84,12 +82,12 @@ export default function SignupPage() {
                 />
               </div>
               <div className="field">
-                <label htmlFor="childName">Skater name</label>
+                <label htmlFor="childName"> <T>{"Skater name"}</T> </label>
                 <input id="childName" name="childName" required />
               </div>
             </div>
             <div className="field">
-              <label htmlFor="email">Parent email</label>
+              <label htmlFor="email"> <T>{"Parent email"}</T> </label>
               <input
                 id="email"
                 name="email"
@@ -102,7 +100,7 @@ export default function SignupPage() {
             </div>
             <div className="form-grid">
               <div className="field">
-                <label htmlFor="password">Create password</label>
+                <label htmlFor="password"> <T>{"Create password"}</T> </label>
                 <input
                   id="password"
                   name="password"
@@ -114,7 +112,7 @@ export default function SignupPage() {
                 <EditableText as="small" contentKey="auth.signup.text.4" label="Use at least 8 characters." className="field-hint">{"Use at least 8 characters."}</EditableText>
               </div>
               <div className="field">
-                <label htmlFor="confirm">Confirm password</label>
+                <label htmlFor="confirm"> <T>{"Confirm password"}</T> </label>
                 <input
                   id="confirm"
                   name="confirm"
@@ -126,26 +124,22 @@ export default function SignupPage() {
               </div>
             </div>
             <label className="member-confirm">
-              <input type="checkbox" required /> I confirm this skater is
-              already enrolled with Miami Skate Academy.
-            </label>
+              <input type="checkbox" required /> <T>{"I confirm this skater is already enrolled with Miami Skate Academy."}</T> </label>
             {status && (
               <div className="form-status error" role="alert">
-                {status}
+                {t(status)}
               </div>
             )}
             <button className="button" disabled={busy}>
               {busy ? (
-                "Activating your portal..."
+                t("Activating your portal...")
               ) : (
-                <>
-                  Activate portal <ArrowRight size={18} />
+                <> <T>{"Activate portal"}</T> <ArrowRight size={18} />
                 </>
               )}
             </button>
           </form>
-          <p className="auth-switch">
-            Already have access? <Link href="/auth/login">Sign in</Link>
+          <p className="auth-switch"> <T>{"Already have access?"}</T> <Link href="/auth/login"> <T>{"Sign in"}</T> </Link>
           </p>
           <div className="not-enrolled">
             <EditableText as="b" contentKey="auth.signup.text.5" label="New to Miami Skate Academy?">{"New to Miami Skate Academy?"}</EditableText>
@@ -153,10 +147,8 @@ export default function SignupPage() {
               href="https://miamiskateacademy.com"
               target="_blank"
               rel="noreferrer"
-            >
-              Enroll at MiamiSkateAcademy.com
-            </a>
-            <a href="sms:+17863947314">Text 786-394-7314</a>
+            > <T>{"Enroll at MiamiSkateAcademy.com"}</T> </a>
+            <a href="sms:+17863947314"> <T>{"Text 786-394-7314"}</T> </a>
           </div>
         </div>
       </section>
