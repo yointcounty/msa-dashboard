@@ -1,5 +1,5 @@
 export type Booking = { id:string; customer_id:string; status:string; start_at:string; created_at:string; updated_at?:string; version?:number; appointment_segments?:{service_variation_id:string;duration_minutes?:number}[] };
-export type Account = {skater_id:string;customer_id:string;anchor_at:string;anchor_available:number;anchor_reserved:number;expected_version:number;enabled:boolean;valid_until?:string;baseline_bookings:{id:string;kind:'reserved'|'used'}[]};
+export type Account = {skater_id:string;customer_id:string;anchor_at:string;anchor_available:number;anchor_reserved:number;expected_version:number;enabled:boolean;valid_until?:string;baseline_bookings:{id:string;kind:'reserved'|'used';excused?:boolean;excuse_reason?:string}[]};
 export const PRIVATE_SERVICES = new Set(['JTDD3A3ZVAVP645PAO7DKCKG','HQ3EBOV4RNQFR2BOVIJG4X42','NEEV7MJ76FULH6DSIHQQWBJ3','ZOXACGF4S6XA2R2VOPFUI4RR']);
 const CREDIT_PACKAGES:Record<string,number>={JTDD3A3ZVAVP645PAO7DKCKG:1,HQ3EBOV4RNQFR2BOVIJG4X42:1,NEEV7MJ76FULH6DSIHQQWBJ3:1,I3GBJ5AIVPHU2CKPE4J3IQA5:2,HBROVNNJDQOLC7XOYV7FYO5U:4,ZWKLG4GERXSSKZTCRF7P6IP2:4};
 export function purchaseCredits(order:any):number|null {
@@ -19,6 +19,7 @@ export function isCanceled(status:string){return /CANCEL|DECLINED/i.test(status)
 export function reconcile(account:Account,bookings:Booking[],granted:number,now:number){
  let available=account.anchor_available+granted,reserved=account.anchor_reserved;
  const baseline=new Map(account.baseline_bookings.map(x=>[x.id,x.kind]));
+ const excused=new Set(account.baseline_bookings.filter(x=>x.excused===true).map(x=>x.id));
  const review:{key:string;reason:string}[]=[];
  const sources:{id:string;status:string}[]=[];
  const unique=[...new Map(bookings.filter(b=>b.customer_id===account.customer_id).map(b=>[b.id,b])).values()];
@@ -26,7 +27,7 @@ export function reconcile(account:Account,bookings:Booking[],granted:number,now:
  // Release existing holds first; cancellation always wins, even after the session date.
  for(const b of unique){
   const kind=baseline.get(b.id);if(!kind)continue;
-  if(isCanceled(b.status)){available++;if(kind==='reserved')reserved--;sources.push({id:b.id,status:b.status});}
+  if(excused.has(b.id)||isCanceled(b.status)){available++;if(kind==='reserved')reserved--;sources.push({id:b.id,status:excused.has(b.id)?'CANCELLED_COACH_EXCUSED':b.status});}
   else if(kind==='reserved'&&b.status==='ACCEPTED'&&end(b)<=now){reserved--;sources.push({id:b.id,status:'reserved_session_finished'});}
   else if(b.status==='ACCEPTED'){sources.push({id:b.id,status:kind==='used'?'used':'reserved'});}
  }

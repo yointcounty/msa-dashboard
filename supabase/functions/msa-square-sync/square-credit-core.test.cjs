@@ -8,6 +8,9 @@ const now=Date.parse('2026-12-15T14:00:00Z');let tests=0;
 function check(name,fn){fn();tests++;console.log('PASS '+name);}
 function balance(result,a,r){assert.equal(result.available,a);assert.equal(result.reserved,r);}
 check('opening balance preserved',()=>balance(reconcile(account,[],0,now),3,3));
+check('honored rain-out hold returns credit even if Square still says accepted',()=>{const a={...account,baseline_bookings:[{id:'held',kind:'reserved',excused:true,excuse_reason:'Rain out ticket honored by JT'}]};const r=reconcile(a,[{...booking,id:'held'}],0,now);balance(r,4,2);assert.equal(isCanceled(r.sources[0].status),true);});
+check('rain-out remains returned after session date and repeated sync',()=>{const a={...account,baseline_bookings:[{id:'held',kind:'reserved',excused:true}]};for(let i=0;i<3;i++)balance(reconcile(a,[{...booking,id:'held'}],0,Date.parse('2026-12-30')),4,2);});
+check('rain out then Square cancellation restores only one credit',()=>{const a={...account,baseline_bookings:[{id:'held',kind:'reserved',excused:true}]};balance(reconcile(a,[{...booking,id:'held',status:'CANCELLED_BY_SELLER'}],0,now),4,2);});
 check('new appointment reserved once',()=>balance(reconcile(account,[booking],0,now),2,4));
 check('duplicate booking does not double deduct',()=>balance(reconcile(account,[booking,booking],0,now),2,4));
 check('reservation completion not charged twice',()=>balance(reconcile(account,[booking],0,Date.parse('2026-12-17')),2,3));

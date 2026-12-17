@@ -93,7 +93,7 @@ Deno.serve(async(req:Request)=>{
      const part=(name:string)=>parts.find(p=>p.type===name)!.value;
      return {booking_id:b.id,starts_at:b.start_at,session_date:`${part('year')}-${part('month')}-${part('day')}`,state:s.status==='reserved'?'reserved':'used'};
     }).filter(Boolean);
-    const canceled=allBookings.filter((b:any)=>b.customer_id===account.customer_id&&isCanceled(b.status)).map((b:any)=>b.id);
+    const canceled=[...new Set([...allBookings.filter((b:any)=>b.customer_id===account.customer_id&&isCanceled(b.status)).map((b:any)=>b.id),...result.sources.filter((s:any)=>isCanceled(s.status)).map((s:any)=>s.id)])];
     const {error}=await db.rpc('msa_square_server_activity',{p_skater_id:account.skater_id,p_rows:rows,p_canceled:canceled});
     if(error)throw new Error('Activity storage '+error.code);
    }
