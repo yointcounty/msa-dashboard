@@ -451,7 +451,7 @@ export default function Dashboard() {
               </div>
               <CalendarPlus />
             </div>
-            <ConfirmedNextLesson session={nextSession} />
+            <ConfirmedNextLesson session={nextSession} skaterId={account.skaterId} />
             {nextSession ? (
               <div className="primary-session-block">
                 <div className="session-label"> <T>{"PRIMARY SESSION"}</T> </div>

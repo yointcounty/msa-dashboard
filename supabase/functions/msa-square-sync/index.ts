@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.1";
 import {purchaseCredits,reconcile,isCanceled} from './square-credit-core.ts';
+import {nextLessons} from './square-next-lesson.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 async function rpc(name:string,action:string,payload:Record<string,unknown>={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Storage '+error.code);return data;}
 const job=(a:string,p:Record<string,unknown>={})=>rpc('msa_square_server_job',a,p);
@@ -35,6 +36,12 @@ Deno.serve(async(req:Request)=>{
   const bookings:any[]=[];const start=Math.min(...config.accounts.map((a:any)=>Date.parse(a.anchor_at)))-7*86400000;const end=Date.now()+100*86400000;
   for(let from=start;from<end;from+=30*86400000){const to=Math.min(end,from+30*86400000);bookings.push(...await list(`/bookings?limit=100&start_at_min=${encodeURIComponent(new Date(from).toISOString())}&start_at_max=${encodeURIComponent(new Date(to).toISOString())}`,'bookings'));}
   const currentBookings=[...new Map(bookings.map(b=>[b.id,b])).values()];
+  // Independent display projection: includes mapped families even if credit sync is paused.
+  // Use only this successful, fully paginated Square response, never stale cached bookings.
+  const nextConfig=await rpc('msa_square_server_next_lessons','config');
+  const next=nextLessons(nextConfig.families,currentBookings,nextConfig.coaches,Date.now());
+  await rpc('msa_square_server_next_lessons','commit',{rows:next.rows});
+  for(const item of next.review)await ledger('review',item);
   await ledger('sources',{bookings:currentBookings});
   // Cached bookings do not disappear when they fall outside the rolling API window.
   const latestById=new Map(config.bookings.map((b:any)=>[b.id,b]));
@@ -92,7 +99,7 @@ Deno.serve(async(req:Request)=>{
    }
    if(committed.changed)changes++;
   }
-  const summary={locations:locations.length,invoices:invoices.length,catalog:catalog.length,bookings:currentBookings.length,changes,reviews};
+  const summary={locations:locations.length,invoices:invoices.length,catalog:catalog.length,bookings:currentBookings.length,changes,reviews,next_lessons:next.rows.filter(r=>r.confirmed_next_at).length,next_families_checked:next.rows.length,next_coach_reviews:next.review.length};
   await job('finish',{id:run.id,status:'success',summary});
   return Response.json({status:'success',...summary});
  }catch(e){const message=e instanceof Error?e.message:'Sync failed';if(run)await job('finish',{id:run.id,status:'failed',summary:{error:message}}).catch(()=>{});return Response.json({error:message},{status:503});}

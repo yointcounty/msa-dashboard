@@ -1,6 +1,7 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "Updates daily": "Se actualiza a diario",
   "No upcoming lesson was found in Square at the last review. Please confirm the next booking with your coach.": "En la última revisión no se encontró una próxima clase en Square. Confirma la siguiente reserva con tu entrenador.",
   "NEXT CONFIRMED LESSON": "PRÓXIMA CLASE CONFIRMADA", "Coach": "Entrenador", "Verified with Square": "Verificado con Square",
   "Find a family": "Buscar una familia", "Parent, skater, or email…": "Tutor, patinador o correo…", "families found": "familias encontradas", "No skater linked": "Sin patinador vinculado",

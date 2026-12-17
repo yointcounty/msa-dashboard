@@ -1180,7 +1180,7 @@ export default function CoachPortal() {
             {!selected && <p>{t("Choose a family with a linked skater to edit skills and schedules.")}</p>}
             <fieldset className="coach-editor-workspace" disabled={busy || savingAll || mediaBusy || loadedSkater !== selected || !selected} hidden={loadedSkater !== selected || !selected}>
             <SessionCredits key={selected} skaterId={selected} coaching />
-            <ConfirmedNextLesson session={nextSession} />
+            <ConfirmedNextLesson session={nextSession} skaterId={selected} />
             <section id="coach-primary" className="next-session-editor">
               <div>
                 <p className="eyebrow">
