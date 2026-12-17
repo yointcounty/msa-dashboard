@@ -3,7 +3,11 @@ import { T, useLanguage } from "../language-provider";
 import Link from "next/link";
 import { EditableText } from "../portal-editor";
 import SessionCredits from "../session-credits";
-import { ChangeEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
+import FamilyFinder from "./family-finder";
+import ConfirmedNextLesson, { type ConfirmedLesson } from "../confirmed-next-lesson";
+import { scheduleChanged } from "../lib/coach-workspace";
+import { filterSkills, type SkillFilter } from "../lib/skill-filters";
 import {
   BellRing,
   CalendarDays,
@@ -44,7 +48,7 @@ type Progress = {
   coach_note: string;
   tricks: { name: string; sort_order: number } | null;
 };
-type NextSession = {
+type NextSession = ConfirmedLesson & {
   skater_id: string;
   session_date: string | null;
   weekly_day: number | null;
@@ -99,6 +103,14 @@ export default function CoachPortal() {
   const [familyDrafts, setFamilyDrafts] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState("");
   const [progress, setProgress] = useState<Progress[]>([]);
+  const [dirtySkills, setDirtySkills] = useState<Set<string>>(new Set());
+  const [skillSearch, setSkillSearch] = useState("");
+  const [skillFilter, setSkillFilter] = useState<SkillFilter>("all");
+  const [loadedSkater, setLoadedSkater] = useState("");
+  const [recordError, setRecordError] = useState(false);
+  const progressRequest = useRef(0);
+  const mediaRequest = useRef(0);
+  const [savedNote, setSavedNote] = useState("");
   const [overallNote, setOverallNote] = useState("");
   const [nextSession, setNextSession] = useState<NextSession | null>(null);
   const [secondarySession, setSecondarySession] = useState<NextSession | null>(
@@ -125,6 +137,27 @@ export default function CoachPortal() {
     location: "",
     title: "MSA Add-on Session",
   });
+  const unsaved = loadedSkater === selected && (dirtySkills.size > 0 || overallNote !== savedNote || scheduleChanged(sessionDraft, nextSession, "MSA Member Session") || scheduleChanged(secondaryDraft, secondarySession, "MSA Secondary Session") || !!(addonDraft.session_date || addonDraft.start_time || addonDraft.location || addonDraft.weekly_day));
+  function chooseSkater(id: string) {
+    if (id === selected) return true;
+    if (busy || savingAll || mediaBusy) return false;
+    if (unsaved && !window.confirm(t("You have unsaved changes. Stay here to save them, or continue without saving?"))) return false;
+    progressRequest.current++; mediaRequest.current++;
+    setLoadedSkater(""); setRecordError(false); setMediaItems([]); setDirtySkills(new Set());
+    setSkillSearch(""); setSkillFilter("all");
+    setAddonDraft({ schedule_type: "one_time", session_date: "", weekly_day: "", start_time: "", location: "", title: "MSA Add-on Session" });
+    setSelected(id); return true;
+  }
+  function chooseFamily(id: string) {
+    const family = families.find((item) => item.id === id);
+    if (family && chooseSkater(family.skater?.id || "")) setSelectedFamilyId(id);
+  }
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
 
   const loadSkaters = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
@@ -194,6 +227,7 @@ export default function CoachPortal() {
         list.find((item) => item.parent_user_id === family.id) || null,
     }));
     setFamilies(nextFamilies);
+    setSelectedFamilyId((current) => nextFamilies.some((family) => family.id === current) ? current : nextFamilies.find((family) => family.skater?.id === list[0]?.id)?.id || "");
     setCoachTeam((coachRows || []) as CoachProfile[]);
     setFamilyDrafts((current) =>
       Object.fromEntries(
@@ -211,6 +245,9 @@ export default function CoachPortal() {
   }, []);
 
   const loadProgress = useCallback(async () => {
+    const request = ++progressRequest.current;
+    setLoadedSkater("");
+    setRecordError(false);
     if (!selected) {
       setProgress([]);
       setOverallNote("");
@@ -219,11 +256,11 @@ export default function CoachPortal() {
       return;
     }
     const [
-      { data: trickRows },
-      { data: noteRow },
-      { data: sessionRow },
-      { data: secondaryRow },
-      { data: addonRows },
+      { data: trickRows, error: trickError },
+      { data: noteRow, error: noteError },
+      { data: sessionRow, error: sessionError },
+      { data: secondaryRow, error: secondaryError },
+      { data: addonRows, error: addonError },
     ] = await Promise.all([
       supabase
         .from("skater_tricks")
@@ -238,7 +275,7 @@ export default function CoachPortal() {
         .maybeSingle(),
       supabase
         .from("skater_next_sessions")
-        .select("skater_id,session_date,weekly_day,start_time,location,title")
+        .select("skater_id,session_date,weekly_day,start_time,location,title,confirmed_next_at,confirmed_coach,confirmed_location,confirmed_reviewed_at")
         .eq("skater_id", selected)
         .maybeSingle(),
       supabase
@@ -256,6 +293,13 @@ export default function CoachPortal() {
         .order("session_date")
         .order("start_time"),
     ]);
+    if (request !== progressRequest.current) return;
+    if ([trickError, noteError, sessionError, secondaryError, addonError].some(Boolean)) {
+      setRecordError(true); setMessage("Family records could not load. Editing is paused to protect saved information. Please retry."); return;
+    }
+    setSavedNote(noteRow?.body || "");
+    setDirtySkills(new Set());
+    setLoadedSkater(selected);
     const currentSession = (sessionRow || null) as NextSession | null;
     const currentSecondary = (secondaryRow || null) as NextSession | null;
     setProgress(
@@ -305,6 +349,7 @@ export default function CoachPortal() {
   }, [selected]);
 
   const loadMedia = useCallback(async () => {
+    const request = ++mediaRequest.current;
     if (!selected) {
       setMediaItems([]);
       return;
@@ -315,6 +360,7 @@ export default function CoachPortal() {
       .eq("skater_id", selected)
       .order("created_at", { ascending: false })
       .limit(12);
+    if (request !== mediaRequest.current) return;
     if (error) {
       setMessage(error.message);
       return;
@@ -329,7 +375,7 @@ export default function CoachPortal() {
           : null;
       }),
     );
-    setMediaItems(signed.filter((item): item is CoachMedia => item !== null));
+    if (request === mediaRequest.current) setMediaItems(signed.filter((item): item is CoachMedia => item !== null));
   }, [selected]);
 
   useEffect(() => {
@@ -340,7 +386,7 @@ export default function CoachPortal() {
   }, [loadSkaters]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      void loadProgress();
+      void loadProgress().catch(() => { setRecordError(true); setMessage("Family records could not load. Editing is paused to protect saved information. Please retry."); });
     }, 0);
     return () => window.clearTimeout(timer);
   }, [loadProgress]);
@@ -377,6 +423,7 @@ export default function CoachPortal() {
     setBusy(false);
   }
   function edit(trickId: string, changes: Partial<Progress>) {
+    setDirtySkills((current) => new Set(current).add(trickId));
     setProgress((items) =>
       items.map((item) =>
         item.trick_id === trickId ? { ...item, ...changes } : item,
@@ -384,6 +431,8 @@ export default function CoachPortal() {
     );
   }
   async function save(item: Progress) {
+    if (busy || savingAll || loadedSkater !== selected) return;
+    setBusy(true);
     setMessage("Saving coach update…");
     const { error } = await supabase
       .from("skater_tricks")
@@ -396,6 +445,8 @@ export default function CoachPortal() {
       })
       .eq("skater_id", selected)
       .eq("trick_id", item.trick_id);
+    setBusy(false);
+    if (!error) setDirtySkills((current) => { const next = new Set(current); next.delete(item.trick_id); return next; });
     setMessage(
       error
         ? error.message
@@ -403,7 +454,7 @@ export default function CoachPortal() {
     );
   }
   async function saveAllSkills() {
-    if (!selected || !progress.length) return;
+    if (!selected || !progress.length || busy || savingAll || loadedSkater !== selected) return;
     setSavingAll(true);
     setMessage("Saving all skill updates…");
     const results = await Promise.all(
@@ -422,6 +473,7 @@ export default function CoachPortal() {
       ),
     );
     const failed = results.find((result) => result.error)?.error;
+    if (!failed) setDirtySkills(new Set());
     setSavingAll(false);
     setMessage(
       failed
@@ -446,6 +498,7 @@ export default function CoachPortal() {
         message: "Your coach posted a new update to your skater portal.",
       });
     setBusy(false);
+    if (!error) setSavedNote(overallNote);
     setMessage(
       error ? error.message : "Coach note saved to the family portal.",
     );
@@ -537,7 +590,7 @@ export default function CoachPortal() {
         },
         { onConflict: "skater_id" },
       )
-      .select("skater_id,session_date,weekly_day,start_time,location,title")
+      .select("skater_id,session_date,weekly_day,start_time,location,title,confirmed_next_at,confirmed_coach,confirmed_location,confirmed_reviewed_at")
       .single();
     setBusy(false);
     if (error) {
@@ -933,6 +986,7 @@ export default function CoachPortal() {
     );
 
   const activeSkater = skaters.find((item) => item.id === selected);
+  const visibleSkills = filterSkills(progress, skillSearch, skillFilter);
   return (
     <main className="coach-shell">
       <nav className="coach-nav">
@@ -973,6 +1027,12 @@ export default function CoachPortal() {
             <span> <T>{"Family accounts"}</T> </span>
           </div>
         </header>
+        <FamilyFinder families={families} selectedId={selectedFamilyId} disabled={busy || savingAll || mediaBusy} onChoose={chooseFamily} />
+        {selected && <nav className="coach-workspace-nav" aria-label={t("Family workspace shortcuts")}>
+          <div><b>{activeSkater?.name}</b><small>{families.find((family) => family.id === selectedFamilyId)?.parent_name || activeSkater?.profiles?.parent_name}</small></div>
+          <div className="coach-workspace-links">{[["coach-skills","Skills"],["coach-primary","PRIMARY SESSION"],["coach-secondary","SECONDARY SESSION"],["coach-addons","Add-on reservations"],["coach-note","COACH NOTE"]].map(([id,label]) => <a key={id} href={`#${id}`}>{t(label)}</a>)}</div>
+          <button type="button" className="save-all-button" onClick={saveAllSkills} disabled={busy || savingAll || loadedSkater !== selected || !dirtySkills.size}>{t(savingAll ? "Saving all…" : "Save all skill updates")} ({dirtySkills.size})</button>
+        </nav>}
         <section className="coach-team-card">
           <div>
             <p className="eyebrow">
@@ -999,22 +1059,6 @@ export default function CoachPortal() {
             <EditableText as="p" contentKey="coach.text.11" label={"Profiles, progress, notes, media, and schedules "}>{"Profiles, progress, notes, media, and schedules stay saved in Supabase through future website updates. Family data is removed only by an intentional account deletion; coach profiles are protected."}</EditableText>
           </div>
           <div className="family-account-list">
-            {families.length > 0 && (
-              <label className="family-account-picker" htmlFor="family-account"> <T>{"Parent / family"}</T> <select
-                  id="family-account"
-                  value={families.some((family) => family.id === selectedFamilyId) ? selectedFamilyId : ""}
-                  disabled={busy}
-                  onChange={(event) => setSelectedFamilyId(event.target.value)}
-                >
-                  <option value=""> <T>{"Choose a parent…"}</T> </option>
-                  {families.map((family) => (
-                    <option key={family.id} value={family.id}>
-                      {family.parent_name || family.email} · {family.skater?.name || "No skater linked"} · {family.email}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             {families.length ? (
               families.filter((family) => family.id === selectedFamilyId).map((family) => (
                 <div className="family-account-row" key={family.id}>
@@ -1114,7 +1158,8 @@ export default function CoachPortal() {
               <select
                 id="skater"
                 value={selected}
-                onChange={(event) => setSelected(event.target.value)}
+                onChange={(event) => { const id = event.target.value; if (chooseSkater(id)) setSelectedFamilyId(families.find((family) => family.skater?.id === id)?.id || ""); }}
+                disabled={busy || savingAll || mediaBusy}
               >
                 {skaters.map((item) => (
                   <option value={item.id} key={item.id}>
@@ -1131,8 +1176,12 @@ export default function CoachPortal() {
                 </span>
               </div>
             </section>
+            {selected && loadedSkater !== selected && <p role="status" className="coach-load-status">{t(recordError ? "Family records could not load. Editing is paused to protect saved information. Please retry." : "Loading this family's records…")} <button type="button" onClick={() => void loadProgress().catch(() => setRecordError(true))}>{t("Try again")}</button></p>}
+            {!selected && <p>{t("Choose a family with a linked skater to edit skills and schedules.")}</p>}
+            <fieldset className="coach-editor-workspace" disabled={busy || savingAll || mediaBusy || loadedSkater !== selected || !selected} hidden={loadedSkater !== selected || !selected}>
             <SessionCredits key={selected} skaterId={selected} coaching />
-            <section className="next-session-editor">
+            <ConfirmedNextLesson session={nextSession} />
+            <section id="coach-primary" className="next-session-editor">
               <div>
                 <p className="eyebrow">
                   <span /> <T>{"Primary schedule"}</T> </p>
@@ -1209,7 +1258,7 @@ export default function CoachPortal() {
                 )}
               </div>
             </section>
-            <section className="next-session-editor secondary-session-editor">
+            <section id="coach-secondary" className="next-session-editor secondary-session-editor">
               <div>
                 <p className="eyebrow">
                   <span /> <T>{"Secondary schedule"}</T> </p>
@@ -1286,7 +1335,7 @@ export default function CoachPortal() {
                 )}
               </div>
             </section>
-            <section className="addon-session-editor">
+            <section id="coach-addons" className="addon-session-editor">
               <div>
                 <p className="eyebrow">
                   <span /> <T>{"Add-on reservations"}</T> </p>
@@ -1414,7 +1463,7 @@ export default function CoachPortal() {
                 </div>
               )}
             </section>
-            <section className="coach-note-panel">
+            <section id="coach-note" className="coach-note-panel">
               <div>
                 <p className="eyebrow">
                   <span /> <T>{"One coach note"}</T> </p>
@@ -1468,7 +1517,7 @@ export default function CoachPortal() {
                 </div>
               )}
             </section>
-            <section className="coach-tricks">
+            <section id="coach-skills" className="coach-tricks">
               <div className="coach-section-title">
                 <div>
                   <p className="eyebrow">
@@ -1483,13 +1532,19 @@ export default function CoachPortal() {
                     disabled={savingAll || busy || !progress.length}
                   >
                     <Save size={16} />{" "}
-                    {savingAll ? "Saving all…" : "Save all skill updates"}
+                    {t(savingAll ? "Saving all…" : "Save all skill updates")}
                   </button>
                 </div>
                 <EditableText as="p" contentKey="coach.text.26" label={"Saving automatically creates an in-app notificat"}>{"Saving automatically creates an in-app notification."}</EditableText>
               </div>
+              <div className="coach-skill-tools">
+                <label htmlFor="coach-skill-search">{t("Find a trick")}<input id="coach-skill-search" type="search" value={skillSearch} onChange={(event) => setSkillSearch(event.target.value)} placeholder={t("Search tricks…")} /></label>
+                <label htmlFor="coach-skill-filter">{t("Filter skills")}<select id="coach-skill-filter" value={skillFilter} onChange={(event) => setSkillFilter(event.target.value as SkillFilter)}><option value="all">{t("All skills")}</option><option value="in_progress">{t("In progress")}</option><option value="completed">{t("Completed")}</option></select></label>
+                <p role="status">{visibleSkills.length} / {progress.length} {t("skills shown")} · {dirtySkills.size} {t("unsaved skill updates")}</p>
+              </div>
+              {!visibleSkills.length && <p>{t("No tricks match these filters.")}</p>}
               <div className="coach-trick-list">
-                {progress.map((item) => (
+                {visibleSkills.map((item) => (
                   <article key={item.trick_id}>
                     <div className="trick-name">
                       <CheckCircle2 />
@@ -1538,6 +1593,7 @@ export default function CoachPortal() {
                 ))}
               </div>
             </section>
+            </fieldset>
           </>
         )}
         {message && (

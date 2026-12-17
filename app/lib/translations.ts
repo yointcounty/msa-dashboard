@@ -1,6 +1,13 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "No upcoming lesson was found in Square at the last review. Please confirm the next booking with your coach.": "En la última revisión no se encontró una próxima clase en Square. Confirma la siguiente reserva con tu entrenador.",
+  "NEXT CONFIRMED LESSON": "PRÓXIMA CLASE CONFIRMADA", "Coach": "Entrenador", "Verified with Square": "Verificado con Square",
+  "Find a family": "Buscar una familia", "Parent, skater, or email…": "Tutor, patinador o correo…", "families found": "familias encontradas", "No skater linked": "Sin patinador vinculado",
+  "No matching families. Try another name or email.": "No hay familias que coincidan. Prueba otro nombre o correo.", "Family workspace shortcuts": "Accesos rápidos de la familia", "Skills": "Habilidades", "unsaved skill updates": "cambios de habilidades sin guardar", "Saving all…": "Guardando todo…",
+  "You have unsaved changes. Stay here to save them, or continue without saving?": "Tienes cambios sin guardar. ¿Quieres continuar sin guardarlos? Pulsa Cancelar para quedarte y guardarlos.",
+  "Family records could not load. Editing is paused to protect saved information. Please retry.": "No se pudieron cargar los registros familiares. La edición está pausada para proteger la información. Inténtalo de nuevo.",
+  "Loading this family's records…": "Cargando los registros de esta familia…", "Choose a family with a linked skater to edit skills and schedules.": "Elige una familia con un patinador vinculado para editar habilidades y horarios.",
   "Dashboard sections": "Secciones del panel", "Find a trick": "Buscar un truco", "Search tricks…": "Buscar trucos…", "Filter skills": "Filtrar habilidades",
   "All skills": "Todas", "In progress": "En progreso", "Completed": "Completadas", "skills shown": "habilidades mostradas", "Clear filters": "Quitar filtros",
   "No tricks match these filters.": "No hay trucos que coincidan con estos filtros.", "Your coach will add your skill roadmap here.": "Tu entrenador añadirá aquí tu plan de habilidades.",

@@ -1,0 +1,5 @@
+.confirmed-next-lesson { padding:17px; margin:16px 0; border:1px solid #aec38d; border-left:5px solid var(--green); background:#f4f8ed; color:var(--ink); }
+.confirmed-next-lesson > div { display:flex; align-items:center; gap:9px; margin-bottom:9px; }
+.confirmed-next-lesson small { font-size:10px; font-weight:800; line-height:1.5; letter-spacing:.04em; }
+.confirmed-next-lesson > b { display:block; font-size:16px; line-height:1.5; overflow-wrap:anywhere; }
+.confirmed-next-lesson p { margin:6px 0; font-size:13px; }

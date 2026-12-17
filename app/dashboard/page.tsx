@@ -24,6 +24,7 @@ import "./dashboard.css";
 import SessionCredits from "../session-credits";
 import SkillChecklist from "./skill-checklist";
 import FamilyMediaGallery from "./family-media-gallery";
+import ConfirmedNextLesson, { type ConfirmedLesson } from "../confirmed-next-lesson";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -43,7 +44,7 @@ type Notice = {
   is_read: boolean;
 };
 type CoachNote = { id: string; body: string; created_at: string };
-type NextSession = {
+type NextSession = ConfirmedLesson & {
   skater_id: string;
   session_date: string | null;
   weekly_day: number | null;
@@ -159,7 +160,7 @@ export default function Dashboard() {
           .maybeSingle(),
         supabase
           .from("skater_next_sessions")
-          .select("skater_id,session_date,weekly_day,start_time,location,title")
+          .select("skater_id,session_date,weekly_day,start_time,location,title,confirmed_next_at,confirmed_coach,confirmed_location,confirmed_reviewed_at")
           .eq("skater_id", current.skaterId)
           .maybeSingle(),
         supabase
@@ -450,6 +451,7 @@ export default function Dashboard() {
               </div>
               <CalendarPlus />
             </div>
+            <ConfirmedNextLesson session={nextSession} />
             {nextSession ? (
               <div className="primary-session-block">
                 <div className="session-label"> <T>{"PRIMARY SESSION"}</T> </div>
