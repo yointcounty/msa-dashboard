@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import InstallAppButton from "./install-app";
 import HomePhotoCarousel from "./home-photo-carousel";
+import HeroCoverCarousel from "./hero-cover-carousel";
 import { getAccount, ParentAccount } from "./lib/auth";
 import "./home-app.css";
 
@@ -109,7 +110,7 @@ export default function Home() {
           </div>
         </div>
         <div className="hero-media">
-          <EditablePhoto contentKey="home.photo.0" label="Homepage hero" src="/images/msa-real-hero.jpg" alt="Real Miami Skate Academy coaching and skater experiences" fill priority sizes="(max-width: 900px) 100vw, 50vw" />
+          <HeroCoverCarousel />
           <div className="hero-sticker"><Trophy size={24} /><b> <T>{"SKATE."}</T> <br /> <T>{"GROW."}</T> <br /> <T>{"BELONG."}</T> </b></div>
           <div className="session-card">
             <span className="pulse" />

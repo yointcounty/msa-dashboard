@@ -1,6 +1,7 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "Cover photos": "Fotos de portada", "Play cover photos": "Reproducir fotos de portada", "Pause cover photos": "Pausar fotos de portada", "Show cover photo": "Mostrar foto de portada",
   "Programs": "Programas", "For families": "Para familias", "FAQ": "Preguntas frecuentes", "Coach sign in": "Acceso de entrenadores",
   "Member sign in": "Acceso de miembros", "Open dashboard": "Abrir panel", "Open skater profile": "Ver perfil del patinador", "Open parent portal": "Abrir portal familiar",
   "Private member portal": "Portal privado de miembros", "YOUR SKATE\nPROGRESS.\nALL HERE.": "TU PROGRESO\nEN SKATE.\nTODO AQUÍ.",

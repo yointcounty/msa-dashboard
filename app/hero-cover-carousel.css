@@ -1,0 +1,8 @@
+.hero-cover-carousel { position:absolute; inset:0; }
+.hero-cover-carousel .hero-cover-photo { object-fit:contain; object-position:center; transition:opacity 800ms ease-in-out; }
+.hero-cover-controls { position:absolute; z-index:3; left:35px; bottom:125px; display:flex; align-items:center; background:rgba(20,27,23,.8); border-radius:24px; padding:0 4px; color:white; }
+.hero-cover-controls button { display:grid; place-items:center; width:36px; height:44px; border:0; background:transparent; color:inherit; cursor:pointer; padding:0; }
+.hero-cover-controls button span { width:7px; height:7px; border:1px solid white; border-radius:50%; }
+.hero-cover-controls button[aria-pressed="true"] span { background:var(--green); border-color:var(--green); }
+.hero-cover-controls button:focus-visible { outline:2px solid var(--green); outline-offset:-3px; border-radius:20px; }
+@media (prefers-reduced-motion:reduce) { .hero-cover-carousel .hero-cover-photo { transition:none; } }
