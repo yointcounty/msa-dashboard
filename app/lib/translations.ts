@@ -1,6 +1,15 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "Dashboard sections": "Secciones del panel", "Find a trick": "Buscar un truco", "Search tricks…": "Buscar trucos…", "Filter skills": "Filtrar habilidades",
+  "All skills": "Todas", "In progress": "En progreso", "Completed": "Completadas", "skills shown": "habilidades mostradas", "Clear filters": "Quitar filtros",
+  "No tricks match these filters.": "No hay trucos que coincidan con estos filtros.", "Your coach will add your skill roadmap here.": "Tu entrenador añadirá aquí tu plan de habilidades.",
+  "Open photo": "Abrir foto", "MSA session": "Sesión de MSA", "MSA session photo": "Foto de una sesión de MSA", "View full size": "Ver tamaño completo", "Close media viewer": "Cerrar visor",
+  "This file could not load. Close this window and refresh the portal to try again.": "No se pudo cargar el archivo. Cierra esta ventana y actualiza el portal para volver a intentarlo.",
+  "Opening your family portal…": "Abriendo tu portal familiar…", "Try again": "Intentar de nuevo", "Loading your latest updates…": "Cargando tus novedades…",
+  "This is taking longer than usual. Check your connection and try again.": "Esto está tardando más de lo habitual. Revisa tu conexión e inténtalo de nuevo.",
+  "Some updates could not load. Previously loaded information is kept where available. Please retry.": "No se pudieron cargar algunas novedades. Se conserva la información cargada anteriormente cuando está disponible. Inténtalo de nuevo.",
+  "The portal could not refresh. Your saved records have not changed. Please try again.": "No se pudo actualizar el portal. Tus registros guardados no han cambiado. Inténtalo de nuevo.",
   "Cover photos": "Fotos de portada", "Play cover photos": "Reproducir fotos de portada", "Pause cover photos": "Pausar fotos de portada", "Show cover photo": "Mostrar foto de portada",
   "Programs": "Programas", "For families": "Para familias", "FAQ": "Preguntas frecuentes", "Coach sign in": "Acceso de entrenadores",
   "Member sign in": "Acceso de miembros", "Open dashboard": "Abrir panel", "Open skater profile": "Ver perfil del patinador", "Open parent portal": "Abrir portal familiar",

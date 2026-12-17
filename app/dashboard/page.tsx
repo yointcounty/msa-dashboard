@@ -4,11 +4,10 @@ import { T, useLanguage } from "../language-provider";
 import Link from "next/link";
 import { EditableText } from "../portal-editor";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   CalendarPlus,
-  Check,
   CheckCircle2,
   Download,
   LockKeyhole,
@@ -23,6 +22,8 @@ import { getAccount, ParentAccount, signOut } from "../lib/auth";
 import { supabase } from "../lib/supabase";
 import "./dashboard.css";
 import SessionCredits from "../session-credits";
+import SkillChecklist from "./skill-checklist";
+import FamilyMediaGallery from "./family-media-gallery";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -67,8 +68,6 @@ type MediaItem = {
   created_at: string;
   url: string;
 };
-const labelStatus = (value: string) =>
-  value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 const weekDays = [
   "Sunday",
   "Monday",
@@ -87,6 +86,10 @@ export default function Dashboard() {
   const { t, locale, language } = useLanguage();
   const router = useRouter();
   const [account, setAccount] = useState<ParentAccount | null>(null);
+  const displayedSkater = useRef<string | null>(null);
+  const [loadIssue, setLoadIssue] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
   const [trickProgress, setTrickProgress] = useState<ProgressItem[]>([]);
   const [notifications, setNotifications] = useState<Notice[]>([]);
   const [coachNote, setCoachNote] = useState<CoachNote | null>(null);
@@ -107,22 +110,34 @@ export default function Dashboard() {
 
   useEffect(() => {
     let active = true;
+    let serial = 0;
+    const slowLoad = window.setTimeout(() => {
+      if (active) setLoadIssue("This is taking longer than usual. Check your connection and try again.");
+    }, 15000);
     async function load() {
+      const request = ++serial;
+      try {
       const current = await getAccount();
+      if (!active || request !== serial) return;
       if (!current) {
         router.replace("/auth/login");
         return;
       }
       if (!active) return;
+      if (displayedSkater.current !== current.skaterId) {
+        displayedSkater.current = current.skaterId;
+        setTrickProgress([]); setNotifications([]); setCoachNote(null);
+        setNextSession(null); setSecondarySession(null); setAddonSessions([]); setMediaItems([]);
+      }
       setAccount(current);
       const [
-        { data: progress },
-        { data: notices },
-        { data: latestNote },
-        { data: upcomingSession },
-        { data: recurringSecondary },
-        { data: reservedSessions },
-        { data: mediaRows },
+        { data: progress, error: progressError },
+        { data: notices, error: noticesError },
+        { data: latestNote, error: noteError },
+        { data: upcomingSession, error: sessionError },
+        { data: recurringSecondary, error: secondaryError },
+        { data: reservedSessions, error: reservedError },
+        { data: mediaRows, error: mediaError },
       ] = await Promise.all([
         supabase
           .from("skater_tricks")
@@ -166,17 +181,20 @@ export default function Dashboard() {
           .order("created_at", { ascending: false })
           .limit(24),
       ]);
-      if (!active) return;
-      setTrickProgress(
+      if (!active || request !== serial) return;
+      const partialError = [progressError, noticesError, noteError, sessionError, secondaryError, reservedError, mediaError].some(Boolean);
+      setLoadIssue(partialError ? "Some updates could not load. Previously loaded information is kept where available. Please retry." : "");
+      if (!progressError) setTrickProgress(
         ((progress || []) as unknown as ProgressItem[]).sort(
           (a, b) => (a.tricks?.sort_order || 0) - (b.tricks?.sort_order || 0),
         ),
       );
-      setNotifications((notices || []) as Notice[]);
-      setCoachNote((latestNote || null) as CoachNote | null);
-      setNextSession((upcomingSession || null) as NextSession | null);
-      setSecondarySession((recurringSecondary || null) as NextSession | null);
-      setAddonSessions((reservedSessions || []) as AddonSession[]);
+      if (!noticesError) setNotifications((notices || []) as Notice[]);
+      if (!noteError) setCoachNote((latestNote || null) as CoachNote | null);
+      if (!sessionError) setNextSession((upcomingSession || null) as NextSession | null);
+      if (!secondaryError) setSecondarySession((recurringSecondary || null) as NextSession | null);
+      if (!reservedError) setAddonSessions((reservedSessions || []) as AddonSession[]);
+      if (mediaError) return;
       const signedMedia = await Promise.all(
         ((mediaRows || []) as Array<Omit<MediaItem, "url">>).map(
           async (item) => {
@@ -187,9 +205,16 @@ export default function Dashboard() {
           },
         ),
       );
+      if (!active || request !== serial) return;
+      if (signedMedia.some((item) => item === null)) setLoadIssue("Some updates could not load. Previously loaded information is kept where available. Please retry.");
       setMediaItems(
         signedMedia.filter((item): item is MediaItem => item !== null),
       );
+      } catch {
+        if (active && request === serial) setLoadIssue("The portal could not refresh. Your saved records have not changed. Please try again.");
+      } finally {
+        if (active && request === serial) { setDashboardLoading(false); window.clearTimeout(slowLoad); }
+      }
     }
     void load();
     const channel = supabase
@@ -237,10 +262,11 @@ export default function Dashboard() {
     window.addEventListener("beforeinstallprompt", capturePrompt);
     return () => {
       active = false;
+      window.clearTimeout(slowLoad);
       window.removeEventListener("beforeinstallprompt", capturePrompt);
       supabase.removeChannel(channel);
     };
-  }, [router]);
+  }, [router, reloadKey]);
 
   function notify(message: string) {
     setToast(t(message));
@@ -257,7 +283,7 @@ export default function Dashboard() {
       notify("MSA Skater Portal was added to your device.");
     setInstallPrompt(null);
   }
-  if (!account) return null;
+  if (!account) return <main className="dashboard-loading"><span className="brand-mark">MSA</span><p role="status">{t(loadIssue || "Opening your family portal…")}</p>{loadIssue && <button type="button" className="button button-small" onClick={() => { setLoadIssue(""); setReloadKey((value) => value + 1); }}>{t("Try again")}</button>}<Link href="/">{t("Home")}</Link></main>;
   const childName = account.childName;
 
   function messageCoach() {
@@ -378,6 +404,7 @@ export default function Dashboard() {
         </div>
       </nav>
       <div className="dash-main">
+        {loadIssue && <div className="dashboard-load-alert" role="alert"><p>{t(loadIssue)}</p><button type="button" onClick={() => { setLoadIssue(""); setDashboardLoading(true); setReloadKey((value) => value + 1); }}>{t("Try again")}</button></div>}
         <header className="dash-greeting">
           <div>
             <p className="eyebrow">
@@ -397,6 +424,10 @@ export default function Dashboard() {
             }
           > <T>{"Book a session"}</T> </a>
         </header>
+        <nav className="dashboard-jump-nav" aria-label={t("Dashboard sections")}>
+          {[["credits", "Session credits"], ["schedule", "YOUR SCHEDULE"], ["skills", "Main trick checklist"], ["gallery", "Gallery"], ["updates", "Notifications"]].map(([id, label]) => <a key={id} href={`#${id}`}>{t(label)}</a>)}
+        </nav>
+        {dashboardLoading && <p className="dashboard-refresh-status" role="status">{t("Loading your latest updates…")}</p>}
         <section className="install-app-card">
           <div className="install-app-icon">
             <Smartphone />
@@ -410,8 +441,8 @@ export default function Dashboard() {
             <Download size={17} /> <T>{"Install"}</T> </button>
         </section>
         <section className="dashboard-grid">
-          <SessionCredits key={account.skaterId} skaterId={account.skaterId} />
-          <div className="dash-card live-next-session">
+          <div id="credits" className="dashboard-credit-section"><SessionCredits key={account.skaterId} skaterId={account.skaterId} /></div>
+          <div id="schedule" className="dash-card live-next-session">
             <div className="card-heading-row">
               <div>
                 <EditableText as="small" contentKey="dashboard.text.4" label="YOUR SCHEDULE">{"YOUR SCHEDULE"}</EditableText>
@@ -550,7 +581,7 @@ export default function Dashboard() {
             </div>
             <EditableText as="p" contentKey="dashboard.text.15" label="Your coach updates this roadmap after each sessi" className="muted">{"Your coach updates this roadmap after each session."}</EditableText>
           </div>
-          <div className="dash-card trick-card">
+          <div id="skills" className="dash-card trick-card">
             <div className="card-heading-row">
               <div>
                 <EditableText as="small" contentKey="dashboard.text.16" label="LIVE SKATER ROADMAP">{"LIVE SKATER ROADMAP"}</EditableText>
@@ -558,39 +589,7 @@ export default function Dashboard() {
               </div>
               <Trophy />
             </div>
-            <div className="trick-list">
-              {trickProgress.map((item) => {
-                const level = labelStatus(item.status);
-                return (
-                  <div className="trick-row" key={item.trick_id}>
-                    <span
-                      className={
-                        "trick-check " +
-                        (item.status === "mastered" ? "done" : "")
-                      }
-                    >
-                      {item.status === "mastered" && <Check size={15} />}
-                    </span>
-                    <div className="trick-details">
-                      <div>
-                        <b>{item.tricks?.name}</b>
-                        <span
-                          className={
-                            "status-pill status-" +
-                            item.status.replace("_", "-")
-                          }
-                        >
-                          {t(level)}
-                        </span>
-                      </div>
-                      <div className="progress-bar">
-                        <span style={{ width: item.progress + "%" }} />
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <SkillChecklist skills={trickProgress} />
             <div className="checklist-coach-note">
               <MessageCircle size={18} />
               <div>
@@ -605,7 +604,7 @@ export default function Dashboard() {
             <p className="coach-lock">
               <LockKeyhole size={15} /> <T>{"Progress is updated live by your MSA coach after sessions."}</T> </p>
           </div>
-          <div className="dash-card media-gallery-card">
+          <div id="gallery" className="dash-card media-gallery-card">
             <div className="card-heading-row">
               <div>
                 <EditableText as="small" contentKey="dashboard.text.18" label="SESSION MEDIA">{"SESSION MEDIA"}</EditableText>
@@ -614,32 +613,12 @@ export default function Dashboard() {
               <span className="media-count">{mediaItems.length} <T>{"saved"}</T> </span>
             </div>
             {mediaItems.length ? (
-              <div className="media-gallery">
-                {mediaItems.map((item) => (
-                  <figure key={item.id}>
-                    {item.kind === "video" ? (
-                      <video src={item.url} controls preload="metadata" />
-                    ) : (
-                      <img
-                        src={item.url}
-                        alt={item.caption || "MSA session photo"}
-                        loading="lazy"
-                      />
-                    )}
-                    <figcaption>
-                      <b>{item.caption || "MSA session"}</b>
-                      <small>
-                        {new Date(item.created_at).toLocaleDateString(locale)}
-                      </small>
-                    </figcaption>
-                  </figure>
-                ))}
-              </div>
+              <FamilyMediaGallery items={mediaItems} />
             ) : (
               <EditableText as="p" contentKey="dashboard.text.20" label="Your coach's photos and videos will appear here " className="muted">{"Your coach's photos and videos will appear here after they upload them."}</EditableText>
             )}
           </div>
-          <div className="dash-card notification-card">
+          <div id="updates" className="dash-card notification-card">
             <div className="card-heading-row">
               <div>
                 <EditableText as="small" contentKey="dashboard.text.21" label="COACH UPDATES">{"COACH UPDATES"}</EditableText>
