@@ -1,5 +1,5 @@
 export type Booking = { id:string; customer_id:string; status:string; start_at:string; created_at:string; updated_at?:string; version?:number; appointment_segments?:{service_variation_id:string;duration_minutes?:number}[] };
-export type Account = {skater_id:string;customer_id:string;anchor_at:string;anchor_available:number;anchor_reserved:number;expected_version:number;enabled:boolean;valid_until?:string;baseline_bookings:{id:string;kind:'reserved'|'used';excused?:boolean;excuse_reason?:string}[]};
+export type Account = {skater_id:string;customer_id:string;anchor_at:string;anchor_available:number;anchor_reserved:number;expected_version:number;enabled:boolean;valid_until?:string;baseline_bookings:{id:string;kind:'reserved'|'used';credits?:number;excused?:boolean;excuse_reason?:string}[]};
 export const PRIVATE_SERVICES = new Set(['JTDD3A3ZVAVP645PAO7DKCKG','HQ3EBOV4RNQFR2BOVIJG4X42','NEEV7MJ76FULH6DSIHQQWBJ3','ZOXACGF4S6XA2R2VOPFUI4RR']);
 const CREDIT_PACKAGES:Record<string,number>={JTDD3A3ZVAVP645PAO7DKCKG:1,HQ3EBOV4RNQFR2BOVIJG4X42:1,NEEV7MJ76FULH6DSIHQQWBJ3:1,I3GBJ5AIVPHU2CKPE4J3IQA5:2,HBROVNNJDQOLC7XOYV7FYO5U:4,ZWKLG4GERXSSKZTCRF7P6IP2:4};
 export function purchaseCredits(order:any):number|null {
@@ -16,20 +16,29 @@ export function purchaseCredits(order:any):number|null {
  return count>0&&count<=10000?count:null;
 }
 export function isCanceled(status:string){return /CANCEL|DECLINED/i.test(status);}
+export function bookingCredits(booking:Booking):number|null {
+ const segments=booking.appointment_segments||[];
+ if(segments.length!==1||!PRIVATE_SERVICES.has(segments[0].service_variation_id))return null;
+ const minutes=Number(segments[0].duration_minutes);
+ if(!Number.isInteger(minutes)||minutes<30||minutes>600||minutes%30!==0)return null;
+ return minutes/60;
+}
 export function reconcile(account:Account,bookings:Booking[],granted:number,now:number){
  let available=account.anchor_available+granted,reserved=account.anchor_reserved;
- const baseline=new Map(account.baseline_bookings.map(x=>[x.id,x.kind]));
+ const baseline=new Map(account.baseline_bookings.map(x=>[x.id,x]));
  const excused=new Set(account.baseline_bookings.filter(x=>x.excused===true).map(x=>x.id));
  const review:{key:string;reason:string}[]=[];
- const sources:{id:string;status:string}[]=[];
+ const sources:{id:string;status:string;credits:number}[]=[];
  const unique=[...new Map(bookings.filter(b=>b.customer_id===account.customer_id).map(b=>[b.id,b])).values()];
  const end=(b:Booking)=>Date.parse(b.start_at)+(b.appointment_segments||[]).reduce((sum,s)=>sum+(s.duration_minutes||0),0)*60000;
  // Release existing holds first; cancellation always wins, even after the session date.
  for(const b of unique){
-  const kind=baseline.get(b.id);if(!kind)continue;
-  if(excused.has(b.id)||isCanceled(b.status)){available++;if(kind==='reserved')reserved--;sources.push({id:b.id,status:excused.has(b.id)?'CANCELLED_COACH_EXCUSED':b.status});}
-  else if(kind==='reserved'&&b.status==='ACCEPTED'&&end(b)<=now){reserved--;sources.push({id:b.id,status:'reserved_session_finished'});}
-  else if(b.status==='ACCEPTED'){sources.push({id:b.id,status:kind==='used'?'used':'reserved'});}
+  const entry=baseline.get(b.id);if(!entry)continue;
+  const credits=entry.credits??1;
+  if(!Number.isFinite(credits)||credits<=0||credits*2%1!==0)throw new Error('Invalid opening reservation credits');
+  if(excused.has(b.id)||isCanceled(b.status)){available+=credits;if(entry.kind==='reserved')reserved-=credits;sources.push({id:b.id,status:excused.has(b.id)?'CANCELLED_COACH_EXCUSED':b.status,credits});}
+  else if(entry.kind==='reserved'&&b.status==='ACCEPTED'&&end(b)<=now){reserved-=credits;sources.push({id:b.id,status:'reserved_session_finished',credits});}
+  else if(b.status==='ACCEPTED'){sources.push({id:b.id,status:entry.kind==='used'?'used':'reserved',credits});}
  }
  for(const b of unique.sort((a,b)=>Date.parse(a.start_at)-Date.parse(b.start_at))){
   if(baseline.has(b.id)||isCanceled(b.status)||b.status!=='ACCEPTED')continue;
@@ -40,10 +49,12 @@ export function reconcile(account:Account,bookings:Booking[],granted:number,now:
    continue;
   }
   if(segments.length!==1){review.push({key:b.id,reason:'Multi-service appointment needs coach review; no credit was deducted.'});continue;}
+  const credits=bookingCredits(b);
+  if(credits===null){review.push({key:b.id,reason:'Private-session duration must be a supported 30-minute increment; no credit was deducted.'});continue;}
   if(account.valid_until&&b.start_at.slice(0,10)>account.valid_until){review.push({key:b.id,reason:'Appointment is outside the confirmed package dates; no credit was deducted.'});continue;}
-  if(available<1){review.push({key:b.id,reason:'Appointment has no unreserved paid credit available; no negative balance was created.'});continue;}
-  available--;if(end(b)>now)reserved++;
-  sources.push({id:b.id,status:end(b)>now?'reserved':'used'});
+  if(available<credits){review.push({key:b.id,reason:'Appointment has no unreserved paid credit available; no negative balance was created.'});continue;}
+  available-=credits;if(end(b)>now)reserved+=credits;
+  sources.push({id:b.id,status:end(b)>now?'reserved':'used',credits});
  }
  if(available<0||reserved<0)throw new Error('Opening reservation mismatch');
  return {available,reserved,review,sources};
