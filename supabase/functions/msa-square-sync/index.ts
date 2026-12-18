@@ -113,7 +113,7 @@ Deno.serve(async(req:Request)=>{
      if(!b)return null;
      const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(b.start_at));
      const part=(name:string)=>parts.find(p=>p.type===name)!.value;
-     return {booking_id:b.id,starts_at:b.start_at,session_date:`${part('year')}-${part('month')}-${part('day')}`,state:s.status==='reserved'?'reserved':'used'};
+     return {booking_id:b.id,starts_at:b.start_at,session_date:`${part('year')}-${part('month')}-${part('day')}`,state:s.status==='reserved'?'reserved':'used',credits:s.credits};
     }).filter(Boolean);
     const canceled=[...new Set([...allBookings.filter((b:any)=>b.customer_id===account.customer_id&&isCanceled(b.status)).map((b:any)=>b.id),...result.sources.filter((s:any)=>isCanceled(s.status)).map((s:any)=>s.id)])];
     const {error}=await db.rpc('msa_square_server_activity',{p_skater_id:account.skater_id,p_rows:rows,p_canceled:canceled});
