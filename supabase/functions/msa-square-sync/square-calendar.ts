@@ -26,7 +26,8 @@ export function calendarBookings(text:string,feed:any,customers:any[],accounts:a
    const customer=named[0],account=accounts.find(a=>a.customer_id===customer.id);
    const staff=coaches.find(c=>c.display_name===feed.coach);
    const serviceLine=description.split('\n').findIndex((s:string)=>/\b1\s*(?:on|:)\s*1\b|one.on.one/i.test(s));
-   const notes=serviceLine>=0?description.split('\n').slice(serviceLine+1).join('\n').trim():'';
+   let notes=serviceLine>=0?description.split('\n').slice(serviceLine+1).join('\n').trim():'';
+   if(staff&&!staff.square_team_id&&!/\bcoach\s/i.test(notes))notes=`With Coach ${staff.display_name}\n${notes}`;
    raw.push({id:`${base}_${Math.floor(original/1000)}`,customer_id:customer.id,status:forcedCanceled||String(item.component.getFirstPropertyValue('status')||master.component.getFirstPropertyValue('status')).toUpperCase()==='CANCELLED'?'CANCELLED_BY_CALENDAR':'ACCEPTED',start_at:new Date(start).toISOString(),created_at:start<=now?'1970-01-01T00:00:00Z':feed.active_from,version:now,appointment_segments:[{service_variation_id:'JTDD3A3ZVAVP645PAO7DKCKG',team_member_id:staff?.square_team_id,duration_minutes:Math.max(1,(d.endDate.toJSDate().getTime()-start)/60000)}],seller_note:notes,calendar_feed:feed.coach,calendar_key:`${feed.coach}:${master.uid}:${original}`,calendar_recurring:true,_account:account});
   };
   const iterator=master.iterator();let occurrence:any,iterations=0;
