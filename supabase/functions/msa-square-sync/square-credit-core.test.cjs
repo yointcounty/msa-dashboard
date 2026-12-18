@@ -12,6 +12,8 @@ check('honored rain-out hold returns credit even if Square still says accepted',
 check('rain-out remains returned after session date and repeated sync',()=>{const a={...account,baseline_bookings:[{id:'held',kind:'reserved',excused:true}]};for(let i=0;i<3;i++)balance(reconcile(a,[{...booking,id:'held'}],0,Date.parse('2026-12-30')),4,2);});
 check('rain out then Square cancellation restores only one credit',()=>{const a={...account,baseline_bookings:[{id:'held',kind:'reserved',excused:true}]};balance(reconcile(a,[{...booking,id:'held',status:'CANCELLED_BY_SELLER'}],0,now),4,2);});
 check('new appointment reserved once',()=>balance(reconcile(account,[booking],0,now),2,4));
+check('90-minute appointment reserves one and a half credits',()=>{const r=reconcile(account,[{...booking,appointment_segments:[{...booking.appointment_segments[0],duration_minutes:90}]}],0,now);balance(r,1.5,4.5);assert.equal(r.sources[0].credits,1.5);});
+check('unsupported 45-minute duration needs review without deducting',()=>{const r=reconcile(account,[{...booking,appointment_segments:[{...booking.appointment_segments[0],duration_minutes:45}]}],0,now);balance(r,3,3);assert.equal(r.review.length,1);});
 check('duplicate booking does not double deduct',()=>balance(reconcile(account,[booking,booking],0,now),2,4));
 check('reservation completion not charged twice',()=>balance(reconcile(account,[booking],0,Date.parse('2026-12-17')),2,3));
 for(const status of ['CANCELLED_BY_SELLER','CANCELLED_BY_CUSTOMER','DECLINED'])check(status+' uses zero credits',()=>balance(reconcile(account,[{...booking,status}],0,now),3,3));
