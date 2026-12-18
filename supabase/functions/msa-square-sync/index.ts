@@ -1,6 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.112.1";
 import {purchaseCredits,reconcile,isCanceled} from './square-credit-core.ts';
 import {nextLessons} from './square-next-lesson.ts';
+import {calendarBookings} from './square-calendar.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 async function rpc(name:string,action:string,payload:Record<string,unknown>={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Storage '+error.code);return data;}
 const job=(a:string,p:Record<string,unknown>={})=>rpc('msa_square_server_job',a,p);
@@ -12,6 +13,7 @@ Deno.serve(async(req:Request)=>{
   if(req.method!=='POST')return new Response('Method not allowed',{status:405});
   const key=await job('key');
   if(req.headers.get('authorization')!==`Bearer ${key.key}`)return new Response('Unauthorized',{status:401});
+  const preview=(await req.json().catch(()=>({}))).preview===true;
   run=await job('begin'); if(!run)return Response.json({status:'already_running'});
   let token=await connection('get');
   if(!token.access_token)throw new Error('Square authorization is missing');
@@ -35,10 +37,30 @@ Deno.serve(async(req:Request)=>{
   const catalog=await list('/catalog/list?types=ITEM,ITEM_VARIATION','objects');
   const bookings:any[]=[];const start=Math.min(...config.accounts.map((a:any)=>Date.parse(a.anchor_at)))-7*86400000;const end=Date.now()+100*86400000;
   for(let from=start;from<end;from+=30*86400000){const to=Math.min(end,from+30*86400000);bookings.push(...await list(`/bookings?limit=100&start_at_min=${encodeURIComponent(new Date(from).toISOString())}&start_at_max=${encodeURIComponent(new Date(to).toISOString())}`,'bookings'));}
+  const calendarConfig=await rpc('msa_square_server_calendar','config');
+  const nextConfig=await rpc('msa_square_server_next_lessons','config');
+  let recurringCount=0,calendarReviews=0;
+  if(calendarConfig.feeds.length){
+   const customerIds=[...new Set([...config.accounts.map((a:any)=>a.customer_id),...nextConfig.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
+   const customers=[];for(const id of customerIds){const result=await square(`/customers/${encodeURIComponent(id as string)}`);if(result.customer)customers.push(result.customer);}
+   for(const feed of calendarConfig.feeds){
+    const url=new URL(feed.url);if(url.origin!=='https://calendar.google.com'||!/^\/calendar\/ical\/[^/]+\/private-[a-zA-Z0-9]+\/basic\.ics$/.test(url.pathname)||url.search)throw new Error('Invalid calendar feed configuration');
+    let response:Response;try{response=await fetch(url,{signal:AbortSignal.timeout(20000),redirect:'error'});}catch{throw new Error('Calendar export unavailable');}if(!response.ok)throw new Error('Calendar export unavailable');
+    const imported=calendarBookings(await response.text(),feed,customers,config.accounts,nextConfig.coaches,calendarConfig.holds,config.bookings,Date.now());
+    if(!preview)await rpc('msa_square_server_calendar','adopt',{holds:imported.adoptions});
+    for(const hold of imported.adoptions){const a=config.accounts.find((a:any)=>a.skater_id===hold.skater_id);if(!a.baseline_bookings.some((b:any)=>b.id===hold.id))a.baseline_bookings.push({id:hold.id,kind:'reserved'});}
+    bookings.push(...imported.bookings);recurringCount+=imported.bookings.length;calendarReviews+=imported.unmatched;
+   }
+  }
   const currentBookings=[...new Map(bookings.map(b=>[b.id,b])).values()];
+  if(preview){
+   const latest=new Map(config.bookings.map((b:any)=>[b.id,b]));for(const b of currentBookings)latest.set(b.id,b);
+   const projected=config.accounts.filter((a:any)=>a.enabled).map((a:any)=>{const grants=config.grants.filter((g:any)=>g.skater_id===a.skater_id).reduce((n:number,g:any)=>n+g.credits,0);const r=reconcile(a,[...latest.values()] as any[],grants,Date.now());return {skater_id:a.skater_id,available:r.available,reserved:r.reserved,reviews:r.review.length};});
+   const summary={preview:true,calendar_feeds:calendarConfig.feeds.length,recurring_bookings:recurringCount,calendar_unmatched:calendarReviews,projected,next:nextLessons(nextConfig.families,currentBookings,nextConfig.coaches,Date.now()).rows};
+   await job('finish',{id:run.id,status:'success',summary});return Response.json(summary);
+  }
   // Independent display projection: includes mapped families even if credit sync is paused.
   // Use only this successful, fully paginated Square response, never stale cached bookings.
-  const nextConfig=await rpc('msa_square_server_next_lessons','config');
   const next=nextLessons(nextConfig.families,currentBookings,nextConfig.coaches,Date.now());
   await rpc('msa_square_server_next_lessons','commit',{rows:next.rows});
   for(const item of next.review)await ledger('review',item);
@@ -99,7 +121,7 @@ Deno.serve(async(req:Request)=>{
    }
    if(committed.changed)changes++;
   }
-  const summary={locations:locations.length,invoices:invoices.length,catalog:catalog.length,bookings:currentBookings.length,changes,reviews,next_lessons:next.rows.filter(r=>r.confirmed_next_at).length,next_families_checked:next.rows.length,next_coach_reviews:next.review.length};
+  const summary={locations:locations.length,invoices:invoices.length,catalog:catalog.length,bookings:currentBookings.length,changes,reviews,calendar_feeds:calendarConfig.feeds.length,recurring_bookings:recurringCount,calendar_unmatched:calendarReviews,next_lessons:next.rows.filter(r=>r.confirmed_next_at).length,next_families_checked:next.rows.length,next_coach_reviews:next.review.length};
   await job('finish',{id:run.id,status:'success',summary});
   return Response.json({status:'success',...summary});
  }catch(e){const message=e instanceof Error?e.message:'Sync failed';if(run)await job('finish',{id:run.id,status:'failed',summary:{error:message}}).catch(()=>{});return Response.json({error:message},{status:503});}
