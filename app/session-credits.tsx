@@ -177,7 +177,7 @@ export default function SessionCredits({ skaterId, coaching = false }: { skaterI
               {row.source === "coach_review" && <><br /><small> <T>{"Coach-confirmed"}</T> {reviewedDate(row.verified_at, locale)}</small></>}
             </p>) : <p> <T>{"No confirmed reserved dates on record in the next three months."}</T> </p>}</div>
           </details>
-          <p className="credit-policy"> <T>{"Verified records only. Canceled sessions are excluded. Coach-confirmed recurring dates are saved snapshots; later changes need coach review because Square does not send recurring appointments."}</T> </p>
+          <p className="credit-policy"> <T>{"Verified sessions refresh daily from Square and linked staff calendars. Canceled sessions are excluded; weekly schedule preferences do not spend credits."}</T> </p>
         </>}
         {coaching && privateReason && <details className="credit-reconciliation"><summary> <T>{"Head coach reconciliation notes"}</T> </summary><p>{privateReason}</p></details>}
         {coaching && headCoach && syncReviews.length > 0 && <details className="credit-history"><summary> <T>{"Square items needing review ("}</T> {syncReviews.length})</summary><div>{syncReviews.map((item) => <p key={item.source_key}>{item.reason}</p>)}</div></details>}

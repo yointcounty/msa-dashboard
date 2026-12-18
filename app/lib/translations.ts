@@ -1,6 +1,10 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "Verified sessions refresh daily from Square and linked staff calendars. Canceled sessions are excluded; weekly schedule preferences do not spend credits.": "Las sesiones verificadas se actualizan a diario desde Square y los calendarios vinculados. Las cancelaciones se excluyen; las preferencias semanales no consumen créditos.",
+  "Square appointments and linked-calendar recurring sessions refresh daily. Canceled sessions do not use credits.": "Las citas de Square y las sesiones recurrentes de los calendarios vinculados se actualizan a diario. Las cancelaciones no consumen créditos.",
+  "Recurring sessions refresh daily from linked staff calendars. The 15-credit installment package is not re-added when installments are paid.": "Las sesiones recurrentes se actualizan a diario desde los calendarios vinculados. El paquete de 15 créditos no se vuelve a añadir al pagar cada cuota.",
+  "Group memberships and included add-ons require review. Only approved private-session purchases and confirmed private appointments update credits automatically.": "Las membresías grupales y los complementos incluidos requieren revisión. Solo las compras aprobadas de clases privadas y las citas privadas confirmadas actualizan los créditos automáticamente.",
   "Updates daily": "Se actualiza a diario",
   "No upcoming lesson was found in Square at the last review. Please confirm the next booking with your coach.": "En la última revisión no se encontró una próxima clase en Square. Confirma la siguiente reserva con tu entrenador.",
   "NEXT CONFIRMED LESSON": "PRÓXIMA CLASE CONFIRMADA", "Coach": "Entrenador", "Verified with Square": "Verificado con Square",
