@@ -11,8 +11,13 @@ export default function CoachLayout({ children }: { children: React.ReactNode })
   useEffect(() => {
     let active = true;
 
-    void supabase.auth.getUser().then(async ({ data }) => {
-      if (!data.user || !active) return;
+    const refreshHeadCoach = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (!active) return;
+      if (!data.user) {
+        setIsHeadCoach(false);
+        return;
+      }
       const { data: profile } = await supabase
         .from("profiles")
         .select("email,role")
@@ -24,10 +29,16 @@ export default function CoachLayout({ children }: { children: React.ReactNode })
         profile?.role === "coach" &&
           profile.email?.toLowerCase() === "jt@yointcounty.com",
       );
+    };
+
+    void refreshHeadCoach();
+    const { data: authListener } = supabase.auth.onAuthStateChange(() => {
+      window.setTimeout(() => void refreshHeadCoach(), 0);
     });
 
     return () => {
       active = false;
+      authListener.subscription.unsubscribe();
     };
   }, []);
 
@@ -41,8 +52,8 @@ export default function CoachLayout({ children }: { children: React.ReactNode })
           style={{
             position: "fixed",
             right: 18,
-            bottom: 18,
-            zIndex: 1000,
+            bottom: "max(18px, calc(10px + env(safe-area-inset-bottom)))",
+            zIndex: 9999,
             borderRadius: 999,
             background: "#111",
             color: "#fff",

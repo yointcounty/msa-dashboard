@@ -56,16 +56,6 @@ type NextSession = ConfirmedLesson & {
   location: string;
   title: string;
 };
-type AddonSession = {
-  id: string;
-  skater_id: string;
-  session_date: string | null;
-  weekly_day: number | null;
-  start_time: string;
-  location: string;
-  title: string;
-  status: string;
-};
 type CoachMedia = {
   id: string;
   storage_path: string;
@@ -74,18 +64,9 @@ type CoachMedia = {
   created_at: string;
   url: string;
 };
-const weekDays = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-];
 
 export default function CoachPortal() {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const [authorized, setAuthorized] = useState<boolean | null>(null);
   const [activate, setActivate] = useState(false);
   const [coachEmail, setCoachEmail] = useState("");
@@ -113,31 +94,17 @@ export default function CoachPortal() {
   const [savedNote, setSavedNote] = useState("");
   const [overallNote, setOverallNote] = useState("");
   const [nextSession, setNextSession] = useState<NextSession | null>(null);
-  const [secondarySession, setSecondarySession] = useState<NextSession | null>(
-    null,
-  );
-  const [addonSessions, setAddonSessions] = useState<AddonSession[]>([]);
   const [sessionDraft, setSessionDraft] = useState({
     weekly_day: "",
     start_time: "",
     location: "",
     title: "MSA Member Session",
   });
-  const [secondaryDraft, setSecondaryDraft] = useState({
-    weekly_day: "",
-    start_time: "",
-    location: "",
-    title: "MSA Secondary Session",
-  });
-  const [addonDraft, setAddonDraft] = useState({
-    schedule_type: "one_time" as "one_time" | "weekly",
-    session_date: "",
-    weekly_day: "",
-    start_time: "",
-    location: "",
-    title: "MSA Add-on Session",
-  });
-  const unsaved = loadedSkater === selected && (dirtySkills.size > 0 || overallNote !== savedNote || scheduleChanged(sessionDraft, nextSession, "MSA Member Session") || scheduleChanged(secondaryDraft, secondarySession, "MSA Secondary Session") || !!(addonDraft.session_date || addonDraft.start_time || addonDraft.location || addonDraft.weekly_day));
+  const unsaved = loadedSkater === selected && (
+    dirtySkills.size > 0 ||
+    overallNote !== savedNote ||
+    scheduleChanged(sessionDraft, nextSession, "MSA Member Session")
+  );
   function chooseSkater(id: string) {
     if (id === selected) return true;
     if (busy || savingAll || mediaBusy) return false;
@@ -145,7 +112,6 @@ export default function CoachPortal() {
     progressRequest.current++; mediaRequest.current++;
     setLoadedSkater(""); setRecordError(false); setMediaItems([]); setDirtySkills(new Set());
     setSkillSearch(""); setSkillFilter("all");
-    setAddonDraft({ schedule_type: "one_time", session_date: "", weekly_day: "", start_time: "", location: "", title: "MSA Add-on Session" });
     setSelected(id); return true;
   }
   function chooseFamily(id: string) {
@@ -251,16 +217,12 @@ export default function CoachPortal() {
     if (!selected) {
       setProgress([]);
       setOverallNote("");
-      setAddonSessions([]);
-      setSecondarySession(null);
       return;
     }
     const [
       { data: trickRows, error: trickError },
       { data: noteRow, error: noteError },
       { data: sessionRow, error: sessionError },
-      { data: secondaryRow, error: secondaryError },
-      { data: addonRows, error: addonError },
     ] = await Promise.all([
       supabase
         .from("skater_tricks")
@@ -278,30 +240,15 @@ export default function CoachPortal() {
         .select("skater_id,session_date,weekly_day,start_time,location,title,confirmed_next_at,confirmed_coach,confirmed_location,confirmed_reviewed_at")
         .eq("skater_id", selected)
         .maybeSingle(),
-      supabase
-        .from("skater_secondary_sessions")
-        .select("skater_id,weekly_day,start_time,location,title")
-        .eq("skater_id", selected)
-        .maybeSingle(),
-      supabase
-        .from("skater_addon_sessions")
-        .select(
-          "id,skater_id,session_date,weekly_day,start_time,location,title,status",
-        )
-        .eq("skater_id", selected)
-        .in("status", ["requested", "reserved"])
-        .order("session_date")
-        .order("start_time"),
     ]);
     if (request !== progressRequest.current) return;
-    if ([trickError, noteError, sessionError, secondaryError, addonError].some(Boolean)) {
+    if ([trickError, noteError, sessionError].some(Boolean)) {
       setRecordError(true); setMessage("Family records could not load. Editing is paused to protect saved information. Please retry."); return;
     }
     setSavedNote(noteRow?.body || "");
     setDirtySkills(new Set());
     setLoadedSkater(selected);
     const currentSession = (sessionRow || null) as NextSession | null;
-    const currentSecondary = (secondaryRow || null) as NextSession | null;
     setProgress(
       ((trickRows || []) as unknown as Progress[]).sort(
         (a, b) => (a.tricks?.sort_order || 0) - (b.tricks?.sort_order || 0),
@@ -309,8 +256,6 @@ export default function CoachPortal() {
     );
     setOverallNote(noteRow?.body || "");
     setNextSession(currentSession);
-    setSecondarySession(currentSecondary);
-    setAddonSessions((addonRows || []) as AddonSession[]);
     setSessionDraft(
       currentSession
         ? {
@@ -329,21 +274,6 @@ export default function CoachPortal() {
             start_time: "",
             location: "",
             title: "MSA Member Session",
-          },
-    );
-    setSecondaryDraft(
-      currentSecondary
-        ? {
-            weekly_day: String(currentSecondary.weekly_day),
-            start_time: currentSecondary.start_time.slice(0, 5),
-            location: currentSecondary.location,
-            title: currentSecondary.title,
-          }
-        : {
-            weekly_day: "",
-            start_time: "",
-            location: "",
-            title: "MSA Secondary Session",
           },
     );
   }, [selected]);
@@ -606,149 +536,6 @@ export default function CoachPortal() {
     setMessage(
       "Next session updated. The family portal now has the new details.",
     );
-  }
-  async function saveSecondarySession() {
-    if (
-      !selected ||
-      secondaryDraft.weekly_day === "" ||
-      !secondaryDraft.start_time ||
-      !secondaryDraft.location.trim()
-    ) {
-      setMessage(
-        "Choose the secondary weekly day, time, and location before saving.",
-      );
-      return;
-    }
-    setBusy(true);
-    setMessage("Saving secondary session…");
-    const { data, error } = await supabase
-      .from("skater_secondary_sessions")
-      .upsert(
-        {
-          skater_id: selected,
-          weekly_day: Number(secondaryDraft.weekly_day),
-          start_time: secondaryDraft.start_time,
-          location: secondaryDraft.location.trim(),
-          title: secondaryDraft.title.trim() || "MSA Secondary Session",
-          updated_by: coachId,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "skater_id" },
-      )
-      .select("skater_id,weekly_day,start_time,location,title")
-      .single();
-    setBusy(false);
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    setSecondarySession(data as NextSession);
-    setMessage("Secondary session saved. The family portal is up to date.");
-  }
-  async function clearSecondarySession() {
-    if (
-      !selected ||
-      !secondarySession ||
-      !window.confirm("Clear this secondary session from the family portal?")
-    )
-      return;
-    setBusy(true);
-    const { error } = await supabase
-      .from("skater_secondary_sessions")
-      .delete()
-      .eq("skater_id", selected);
-    setBusy(false);
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    setSecondarySession(null);
-    setSecondaryDraft({
-      weekly_day: "",
-      start_time: "",
-      location: "",
-      title: "MSA Secondary Session",
-    });
-    setMessage("Secondary session cleared.");
-  }
-  async function saveAddonSession() {
-    if (
-      !selected ||
-      (addonDraft.schedule_type === "one_time" && !addonDraft.session_date) ||
-      (addonDraft.schedule_type === "weekly" && addonDraft.weekly_day === "") ||
-      !addonDraft.start_time ||
-      !addonDraft.location.trim()
-    ) {
-      setMessage(
-        "Choose a one-time date or weekly day, then add the time and location.",
-      );
-      return;
-    }
-    setBusy(true);
-    setMessage("Reserving add-on session…");
-    const { data, error } = await supabase
-      .from("skater_addon_sessions")
-      .insert({
-        skater_id: selected,
-        session_date:
-          addonDraft.schedule_type === "one_time"
-            ? addonDraft.session_date
-            : null,
-        weekly_day:
-          addonDraft.schedule_type === "weekly"
-            ? Number(addonDraft.weekly_day)
-            : null,
-        start_time: addonDraft.start_time,
-        location: addonDraft.location.trim(),
-        title: addonDraft.title.trim() || "MSA Add-on Session",
-        status: "reserved",
-        created_by: coachId,
-        updated_by: coachId,
-      })
-      .select(
-        "id,skater_id,session_date,weekly_day,start_time,location,title,status",
-      )
-      .single();
-    setBusy(false);
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    setAddonSessions((sessions) =>
-      [...sessions, data as AddonSession].sort((a, b) =>
-        `${a.session_date || ""} ${a.weekly_day ?? 7} ${a.start_time}`.localeCompare(
-          `${b.session_date || ""} ${b.weekly_day ?? 7} ${b.start_time}`,
-        ),
-      ),
-    );
-    setAddonDraft({
-      schedule_type: "one_time",
-      session_date: "",
-      weekly_day: "",
-      start_time: "",
-      location: "",
-      title: "MSA Add-on Session",
-    });
-    setMessage(
-      "Add-on session reserved. The family can now see it in their portal.",
-    );
-  }
-  async function clearAddonSession(id: string) {
-    if (!window.confirm("Remove this reserved add-on session?")) return;
-    setBusy(true);
-    const { error } = await supabase
-      .from("skater_addon_sessions")
-      .delete()
-      .eq("id", id);
-    setBusy(false);
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-    setAddonSessions((sessions) =>
-      sessions.filter((session) => session.id !== id),
-    );
-    setMessage("Add-on session removed.");
   }
   async function clearNextSession() {
     if (
@@ -1030,16 +817,19 @@ export default function CoachPortal() {
         <FamilyFinder families={families} selectedId={selectedFamilyId} disabled={busy || savingAll || mediaBusy} onChoose={chooseFamily} />
         {selected && <nav className="coach-workspace-nav" aria-label={t("Family workspace shortcuts")}>
           <div><b>{activeSkater?.name}</b><small>{families.find((family) => family.id === selectedFamilyId)?.parent_name || activeSkater?.profiles?.parent_name}</small></div>
-          <div className="coach-workspace-links">{[["coach-skills","Skills"],["coach-primary","PRIMARY SESSION"],["coach-secondary","SECONDARY SESSION"],["coach-addons","Add-on reservations"],["coach-note","COACH NOTE"]].map(([id,label]) => <a key={id} href={`#${id}`}>{t(label)}</a>)}</div>
+          <div className="coach-workspace-links">{[["coach-primary","NEXT SESSION"],["coach-note","COACH NOTE"],["coach-skills","Skills"]].map(([id,label]) => <a key={id} href={`#${id}`}>{t(label)}</a>)}</div>
           <button type="button" className="save-all-button" onClick={saveAllSkills} disabled={busy || savingAll || loadedSkater !== selected || !dirtySkills.size}>{t(savingAll ? "Saving all…" : "Save all skill updates")} ({dirtySkills.size})</button>
         </nav>}
-        <section className="coach-team-card">
-          <div>
+        <details className="coach-team-card coach-team-details">
+          <summary>
+            <div>
             <p className="eyebrow">
               <span /> <T>{"Coaching team"}</T> </p>
             <EditableText as="h2" contentKey="coach.text.8" label={"MSA coaches"}>{"MSA coaches"}</EditableText>
             <EditableText as="p" contentKey="coach.text.9" label={"Authorized staff accounts stay connected to the "}>{"Authorized staff accounts stay connected to the same saved portal data."}</EditableText>
-          </div>
+            </div>
+            <strong>{coachTeam.length} {coachTeam.length === 1 ? "coach" : "coaches"} · {t("Tap to view")}</strong>
+          </summary>
           <div className="coach-team-list">
             {coachTeam.map((coach) => (
               <div className="coach-team-row" key={coach.id}>
@@ -1050,106 +840,12 @@ export default function CoachPortal() {
               </div>
             ))}
           </div>
-        </section>
-        <section className="account-controls">
-          <div>
-            <p className="eyebrow">
-              <span /> <T>{"Account administration"}</T> </p>
-            <EditableText as="h2" contentKey="coach.text.10" label={"Family accounts"}>{"Family accounts"}</EditableText>
-            <EditableText as="p" contentKey="coach.text.11" label={"Profiles, progress, notes, media, and schedules "}>{"Profiles, progress, notes, media, and schedules stay saved in Supabase through future website updates. Family data is removed only by an intentional account deletion; coach profiles are protected."}</EditableText>
-          </div>
-          <div className="family-account-list">
-            {families.length ? (
-              families.filter((family) => family.id === selectedFamilyId).map((family) => (
-                <div className="family-account-row" key={family.id}>
-                  <div className="family-account-main">
-                    <b>{family.parent_name || family.email}</b>
-                    <small>
-                      {family.email} ·{" "}
-                      {family.skater?.name || "No skater linked yet"}
-                    </small>
-                    <div className="family-link-tools">
-                      <label
-                        className="sr-only"
-                        htmlFor={`skater-name-${family.id}`}
-                      > <T>{"Skater name"}</T> </label>
-                      <input
-                        id={`skater-name-${family.id}`}
-                        value={familyDrafts[family.id] || ""}
-                        onChange={(event) =>
-                          setFamilyDrafts((current) => ({
-                            ...current,
-                            [family.id]: event.target.value,
-                          }))
-                        }
-                        placeholder="Skater name"
-                      />
-                      <button
-                        className="link-button"
-                        disabled={
-                          busy || !(familyDrafts[family.id] || "").trim()
-                        }
-                        onClick={() => saveFamilySkater(family.id)}
-                      >
-                        {family.skater ? (
-                          <>
-                            <Save size={14} /> <T>{"Save correction"}</T> </>
-                        ) : (
-                          <>
-                            <UserRoundPlus size={14} /> <T>{"Link skater"}</T> </>
-                        )}
-                      </button>
-                      {!family.skater && (
-                        <select
-                          className="existing-skater-select"
-                          defaultValue=""
-                          disabled={busy}
-                          onChange={(event) => {
-                            void moveExistingSkater(
-                              family.id,
-                              event.target.value,
-                            );
-                            event.target.value = "";
-                          }}
-                          aria-label={`Link an existing skater to ${family.parent_name || family.email}`}
-                        >
-                          <option value=""> <T>{"Or link existing…"}</T> </option>
-                          {skaters
-                            .filter((item) => item.parent_user_id !== family.id)
-                            .map((item) => (
-                              <option value={item.id} key={item.id}>
-                                {item.name} ·{" "}
-                                {item.profiles?.parent_name ||
-                                  item.profiles?.email}
-                              </option>
-                            ))}
-                        </select>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    className="danger-button"
-                    disabled={busy}
-                    onClick={() =>
-                      deleteFamilyAccount(
-                        family.id,
-                        family.parent_name || family.email,
-                      )
-                    }
-                  >
-                    <Trash2 size={15} /> <T>{"Delete"}</T> </button>
-                </div>
-              ))
-            ) : (
-              <EditableText as="p" contentKey="coach.text.12" label={"No family profiles yet."}>{"No family profiles yet."}</EditableText>
-            )}
-          </div>
-        </section>
+        </details>
         {skaters.length === 0 ? (
           <section className="empty-coach">
             <Users />
             <EditableText as="h2" contentKey="coach.text.13" label={"No skater accounts yet."}>{"No skater accounts yet."}</EditableText>
-            <EditableText as="p" contentKey="coach.text.14" label={"Use “Link skater” above to create a protected ro"}>{"Use “Link skater” above to create a protected roadmap for a family that signed up without a skater name."}</EditableText>
+            <EditableText as="p" contentKey="coach.text.14" label={"Use Family accounts at the bottom to create a pr"}>{"Use Family accounts at the bottom to create a protected roadmap for a family that signed up without a skater name."}</EditableText>
           </section>
         ) : (
           <>
@@ -1184,9 +880,9 @@ export default function CoachPortal() {
             <section id="coach-primary" className="next-session-editor">
               <div>
                 <p className="eyebrow">
-                  <span /> <T>{"Primary schedule"}</T> </p>
-                <EditableText as="h2" contentKey="coach.text.15" label={"PRIMARY SESSION"}>{"PRIMARY SESSION"}</EditableText>
-                <EditableText as="p" contentKey="coach.text.16" label={"Change the details here and parents see the upda"}>{"Change the details here and parents see the update in their portal immediately."}</EditableText>
+                  <span /> <T>{"Next session"}</T> </p>
+                <EditableText as="h2" contentKey="coach.text.15" label={"NEXT SESSION"}>{"NEXT SESSION"}</EditableText>
+                <EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>
               </div>
               <div className="session-editor-fields">
                 <label> <T>{"Title"}</T> <input
@@ -1245,223 +941,18 @@ export default function CoachPortal() {
               <div className="session-editor-actions">
                 <button onClick={saveNextSession} disabled={busy}>
                   <CalendarDays size={16} />{" "}
-                  {nextSession
-                    ? "Update primary session"
-                    : "Set primary session"}
+                  {t(nextSession
+                    ? "Update next session"
+                    : "Set next session")}
                 </button>
                 {nextSession && (
                   <button
                     className="text-button"
                     onClick={clearNextSession}
                     disabled={busy}
-                  > <T>{"Clear primary"}</T> </button>
+                  > <T>{"Clear next session"}</T> </button>
                 )}
               </div>
-            </section>
-            <section id="coach-secondary" className="next-session-editor secondary-session-editor">
-              <div>
-                <p className="eyebrow">
-                  <span /> <T>{"Secondary schedule"}</T> </p>
-                <EditableText as="h2" contentKey="coach.text.17" label={"SECONDARY SESSION"}>{"SECONDARY SESSION"}</EditableText>
-                <EditableText as="p" contentKey="coach.text.18" label={"Set the second consistent weekly session. Add-on"}>{"Set the second consistent weekly session. Add-ons stay optional below."}</EditableText>
-              </div>
-              <div className="session-editor-fields">
-                <label> <T>{"Title"}</T> <input
-                    value={secondaryDraft.title}
-                    onChange={(event) =>
-                      setSecondaryDraft((draft) => ({
-                        ...draft,
-                        title: event.target.value,
-                      }))
-                    }
-                    placeholder="MSA Secondary Session"
-                  />
-                </label>
-                <label> <T>{"Weekly day"}</T> <select
-                    value={secondaryDraft.weekly_day}
-                    onChange={(event) =>
-                      setSecondaryDraft((draft) => ({
-                        ...draft,
-                        weekly_day: event.target.value,
-                      }))
-                    }
-                  >
-                    <option value=""> <T>{"Choose a day"}</T> </option>
-                    <option value="0"> <T>{"Sunday"}</T> </option>
-                    <option value="1"> <T>{"Monday"}</T> </option>
-                    <option value="2"> <T>{"Tuesday"}</T> </option>
-                    <option value="3"> <T>{"Wednesday"}</T> </option>
-                    <option value="4"> <T>{"Thursday"}</T> </option>
-                    <option value="5"> <T>{"Friday"}</T> </option>
-                    <option value="6"> <T>{"Saturday"}</T> </option>
-                  </select>
-                </label>
-                <label> <T>{"Time"}</T> <input
-                    type="time"
-                    value={secondaryDraft.start_time}
-                    onChange={(event) =>
-                      setSecondaryDraft((draft) => ({
-                        ...draft,
-                        start_time: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-                <label className="session-location-field"> <T>{"Location"}</T> <input
-                    value={secondaryDraft.location}
-                    onChange={(event) =>
-                      setSecondaryDraft((draft) => ({
-                        ...draft,
-                        location: event.target.value,
-                      }))
-                    }
-                    placeholder="Kendall Skatepark"
-                  />
-                </label>
-              </div>
-              <div className="session-editor-actions">
-                <button onClick={saveSecondarySession} disabled={busy}>
-                  <CalendarDays size={16} />{" "}
-                  {secondarySession
-                    ? "Update secondary session"
-                    : "Set secondary session"}
-                </button>
-                {secondarySession && (
-                  <button
-                    className="text-button"
-                    onClick={clearSecondarySession}
-                    disabled={busy}
-                  > <T>{"Clear secondary"}</T> </button>
-                )}
-              </div>
-            </section>
-            <section id="coach-addons" className="addon-session-editor">
-              <div>
-                <p className="eyebrow">
-                  <span /> <T>{"Add-on reservations"}</T> </p>
-                <EditableText as="h2" contentKey="coach.text.19" label={"OTHER SESSIONS RESERVED"}>{"OTHER SESSIONS RESERVED"}</EditableText>
-                <EditableText as="p" contentKey="coach.text.20" label={"Reserve extra sessions requested by the family. "}>{"Reserve extra sessions requested by the family. They appear below the primary session in their portal."}</EditableText>
-              </div>
-              <div className="session-editor-fields">
-                <label> <T>{"Schedule"}</T> <select
-                    value={addonDraft.schedule_type}
-                    onChange={(event) =>
-                      setAddonDraft((draft) => ({
-                        ...draft,
-                        schedule_type: event.target.value as
-                          "one_time" | "weekly",
-                      }))
-                    }
-                  >
-                    <option value="one_time"> <T>{"One-time add-on"}</T> </option>
-                    <option value="weekly"> <T>{"Consistent weekly add-on"}</T> </option>
-                  </select>
-                </label>
-                <label> <T>{"Title"}</T> <input
-                    value={addonDraft.title}
-                    onChange={(event) =>
-                      setAddonDraft((draft) => ({
-                        ...draft,
-                        title: event.target.value,
-                      }))
-                    }
-                    placeholder="MSA Add-on Session"
-                  />
-                </label>
-                {addonDraft.schedule_type === "weekly" ? (
-                  <label> <T>{"Weekly day"}</T> <select
-                      value={addonDraft.weekly_day}
-                      onChange={(event) =>
-                        setAddonDraft((draft) => ({
-                          ...draft,
-                          weekly_day: event.target.value,
-                        }))
-                      }
-                    >
-                      <option value=""> <T>{"Choose a day"}</T> </option>
-                      {weekDays.map((day, index) => (
-                        <option value={index} key={day}>
-                          {day}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <label> <T>{"Date"}</T> <input
-                      type="date"
-                      value={addonDraft.session_date}
-                      onChange={(event) =>
-                        setAddonDraft((draft) => ({
-                          ...draft,
-                          session_date: event.target.value,
-                        }))
-                      }
-                    />
-                  </label>
-                )}
-                <label> <T>{"Time"}</T> <input
-                    type="time"
-                    value={addonDraft.start_time}
-                    onChange={(event) =>
-                      setAddonDraft((draft) => ({
-                        ...draft,
-                        start_time: event.target.value,
-                      }))
-                    }
-                  />
-                </label>
-                <label className="session-location-field"> <T>{"Location"}</T> <input
-                    value={addonDraft.location}
-                    onChange={(event) =>
-                      setAddonDraft((draft) => ({
-                        ...draft,
-                        location: event.target.value,
-                      }))
-                    }
-                    placeholder="Kendall Skatepark"
-                  />
-                </label>
-              </div>
-              <div className="session-editor-actions">
-                <button onClick={saveAddonSession} disabled={busy}>
-                  <CalendarDays size={16} /> <T>{"Reserve add-on"}</T> </button>
-              </div>
-              {addonSessions.length > 0 && (
-                <div className="coach-addon-list">
-                  {addonSessions.map((session) => (
-                    <div className="coach-addon-row" key={session.id}>
-                      <div>
-                        <b>
-                          {session.weekly_day !== null
-                            ? `${weekDays[session.weekly_day]} · EVERY WEEK`
-                            : new Date(
-                                session.session_date + "T12:00:00",
-                              ).toLocaleDateString(locale, {
-                                weekday: "short",
-                                month: "short",
-                                day: "numeric",
-                              })}
-                        </b>
-                        <span>
-                          {new Date(
-                            "1970-01-01T" + session.start_time,
-                          ).toLocaleTimeString(locale, {
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}{" "}
-                          · {session.location}
-                        </span>
-                      </div>
-                      <small>{session.title}</small>
-                      <button
-                        className="text-button"
-                        onClick={() => clearAddonSession(session.id)}
-                        disabled={busy}
-                      > <T>{"Remove"}</T> </button>
-                    </div>
-                  ))}
-                </div>
-              )}
             </section>
             <section id="coach-note" className="coach-note-panel">
               <div>
@@ -1596,6 +1087,100 @@ export default function CoachPortal() {
             </fieldset>
           </>
         )}
+        <section className="account-controls">
+          <div>
+            <p className="eyebrow">
+              <span /> <T>{"Account administration"}</T> </p>
+            <EditableText as="h2" contentKey="coach.text.10" label={"Family accounts"}>{"Family accounts"}</EditableText>
+            <EditableText as="p" contentKey="coach.text.11" label={"Profiles, progress, notes, media, and schedules "}>{"Profiles, progress, notes, media, and schedules stay saved in Supabase through future website updates. Family data is removed only by an intentional account deletion; coach profiles are protected."}</EditableText>
+          </div>
+          <div className="family-account-list">
+            {families.length ? (
+              families.filter((family) => family.id === selectedFamilyId).map((family) => (
+                <div className="family-account-row" key={family.id}>
+                  <div className="family-account-main">
+                    <b>{family.parent_name || family.email}</b>
+                    <small>
+                      {family.email} ·{" "}
+                      {family.skater?.name || "No skater linked yet"}
+                    </small>
+                    <div className="family-link-tools">
+                      <label
+                        className="sr-only"
+                        htmlFor={`skater-name-${family.id}`}
+                      > <T>{"Skater name"}</T> </label>
+                      <input
+                        id={`skater-name-${family.id}`}
+                        value={familyDrafts[family.id] || ""}
+                        onChange={(event) =>
+                          setFamilyDrafts((current) => ({
+                            ...current,
+                            [family.id]: event.target.value,
+                          }))
+                        }
+                        placeholder="Skater name"
+                      />
+                      <button
+                        className="link-button"
+                        disabled={
+                          busy || !(familyDrafts[family.id] || "").trim()
+                        }
+                        onClick={() => saveFamilySkater(family.id)}
+                      >
+                        {family.skater ? (
+                          <>
+                            <Save size={14} /> <T>{"Save correction"}</T> </>
+                        ) : (
+                          <>
+                            <UserRoundPlus size={14} /> <T>{"Link skater"}</T> </>
+                        )}
+                      </button>
+                      {!family.skater && (
+                        <select
+                          className="existing-skater-select"
+                          defaultValue=""
+                          disabled={busy}
+                          onChange={(event) => {
+                            void moveExistingSkater(
+                              family.id,
+                              event.target.value,
+                            );
+                            event.target.value = "";
+                          }}
+                          aria-label={`Link an existing skater to ${family.parent_name || family.email}`}
+                        >
+                          <option value=""> <T>{"Or link existing…"}</T> </option>
+                          {skaters
+                            .filter((item) => item.parent_user_id !== family.id)
+                            .map((item) => (
+                              <option value={item.id} key={item.id}>
+                                {item.name} ·{" "}
+                                {item.profiles?.parent_name ||
+                                  item.profiles?.email}
+                              </option>
+                            ))}
+                        </select>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    className="danger-button"
+                    disabled={busy}
+                    onClick={() =>
+                      deleteFamilyAccount(
+                        family.id,
+                        family.parent_name || family.email,
+                      )
+                    }
+                  >
+                    <Trash2 size={15} /> <T>{"Delete"}</T> </button>
+                </div>
+              ))
+            ) : (
+              <EditableText as="p" contentKey="coach.text.12" label={"No family profiles yet."}>{"No family profiles yet."}</EditableText>
+            )}
+          </div>
+        </section>
         {message && (
           <div className="coach-toast" role="status">
             {t(message)}

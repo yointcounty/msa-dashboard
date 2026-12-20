@@ -809,6 +809,37 @@
   font-size: 10px;
   line-height: 1.35;
 }
+.coach-team-details {
+  display: block;
+  padding: 0;
+}
+.coach-team-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 20px;
+  cursor: pointer;
+  list-style: none;
+}
+.coach-team-details > summary::-webkit-details-marker {
+  display: none;
+}
+.coach-team-details > summary::after {
+  content: "⌄";
+  flex: 0 0 auto;
+  font-size: 22px;
+  line-height: 1;
+}
+.coach-team-details[open] > summary {
+  border-bottom: 1px solid #dce2dc;
+}
+.coach-team-details[open] > summary::after {
+  content: "⌃";
+}
+.coach-team-details > .coach-team-list {
+  padding: 18px 20px 20px;
+}
 @media (max-width: 800px) {
   .coach-identity {
     align-items: flex-start;
@@ -819,6 +850,10 @@
   .coach-team-card,
   .coach-team-list {
     grid-template-columns: 1fr;
+  }
+  .coach-team-details > summary {
+    align-items: flex-start;
+    flex-wrap: wrap;
   }
 }
 

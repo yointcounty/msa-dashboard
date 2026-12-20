@@ -52,15 +52,6 @@ type NextSession = ConfirmedLesson & {
   location: string;
   title: string;
 };
-type AddonSession = {
-  id: string;
-  session_date: string | null;
-  weekly_day: number | null;
-  start_time: string;
-  location: string;
-  title: string;
-  status: string;
-};
 type MediaItem = {
   id: string;
   storage_path: string;
@@ -95,10 +86,6 @@ export default function Dashboard() {
   const [notifications, setNotifications] = useState<Notice[]>([]);
   const [coachNote, setCoachNote] = useState<CoachNote | null>(null);
   const [nextSession, setNextSession] = useState<NextSession | null>(null);
-  const [secondarySession, setSecondarySession] = useState<NextSession | null>(
-    null,
-  );
-  const [addonSessions, setAddonSessions] = useState<AddonSession[]>([]);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [toast, setToast] = useState("");
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(
@@ -128,7 +115,7 @@ export default function Dashboard() {
       if (displayedSkater.current !== current.skaterId) {
         displayedSkater.current = current.skaterId;
         setTrickProgress([]); setNotifications([]); setCoachNote(null);
-        setNextSession(null); setSecondarySession(null); setAddonSessions([]); setMediaItems([]);
+        setNextSession(null); setMediaItems([]);
       }
       setAccount(current);
       const [
@@ -136,8 +123,6 @@ export default function Dashboard() {
         { data: notices, error: noticesError },
         { data: latestNote, error: noteError },
         { data: upcomingSession, error: sessionError },
-        { data: recurringSecondary, error: secondaryError },
-        { data: reservedSessions, error: reservedError },
         { data: mediaRows, error: mediaError },
       ] = await Promise.all([
         supabase
@@ -164,18 +149,6 @@ export default function Dashboard() {
           .eq("skater_id", current.skaterId)
           .maybeSingle(),
         supabase
-          .from("skater_secondary_sessions")
-          .select("skater_id,weekly_day,start_time,location,title")
-          .eq("skater_id", current.skaterId)
-          .maybeSingle(),
-        supabase
-          .from("skater_addon_sessions")
-          .select("id,session_date,weekly_day,start_time,location,title,status")
-          .eq("skater_id", current.skaterId)
-          .in("status", ["requested", "reserved"])
-          .order("session_date")
-          .order("start_time"),
-        supabase
           .from("media")
           .select("id,storage_path,kind,caption,created_at")
           .eq("skater_id", current.skaterId)
@@ -183,7 +156,7 @@ export default function Dashboard() {
           .limit(24),
       ]);
       if (!active || request !== serial) return;
-      const partialError = [progressError, noticesError, noteError, sessionError, secondaryError, reservedError, mediaError].some(Boolean);
+      const partialError = [progressError, noticesError, noteError, sessionError, mediaError].some(Boolean);
       setLoadIssue(partialError ? "Some updates could not load. Previously loaded information is kept where available. Please retry." : "");
       if (!progressError) setTrickProgress(
         ((progress || []) as unknown as ProgressItem[]).sort(
@@ -193,8 +166,6 @@ export default function Dashboard() {
       if (!noticesError) setNotifications((notices || []) as Notice[]);
       if (!noteError) setCoachNote((latestNote || null) as CoachNote | null);
       if (!sessionError) setNextSession((upcomingSession || null) as NextSession | null);
-      if (!secondaryError) setSecondarySession((recurringSecondary || null) as NextSession | null);
-      if (!reservedError) setAddonSessions((reservedSessions || []) as AddonSession[]);
       if (mediaError) return;
       const signedMedia = await Promise.all(
         ((mediaRows || []) as Array<Omit<MediaItem, "url">>).map(
@@ -233,16 +204,6 @@ export default function Dashboard() {
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "skater_next_sessions" },
-        load,
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "skater_secondary_sessions" },
-        load,
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "skater_addon_sessions" },
         load,
       )
       .on(
@@ -310,7 +271,7 @@ export default function Dashboard() {
             return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
           })();
     if (!sessionDate) {
-      notify("Your coach has not finished setting the primary session.");
+      notify("Your coach has not finished setting the next session.");
       return;
     }
     const start = new Date(`${sessionDate}T${nextSession.start_time}`);
@@ -341,7 +302,7 @@ export default function Dashboard() {
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = `msa-${sessionDate}-primary-session.ics`;
+    link.download = `msa-${sessionDate}-next-session.ics`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -447,18 +408,18 @@ export default function Dashboard() {
             <div className="card-heading-row">
               <div>
                 <EditableText as="small" contentKey="dashboard.text.4" label="YOUR SCHEDULE">{"YOUR SCHEDULE"}</EditableText>
-                <EditableText as="h2" contentKey="dashboard.text.5" label="Next sessions">{"Next sessions"}</EditableText>
+                <EditableText as="h2" contentKey="dashboard.text.5" label="Next session">{"Next session"}</EditableText>
               </div>
               <CalendarPlus />
             </div>
             <ConfirmedNextLesson session={nextSession} skaterId={account.skaterId} />
-            {nextSession ? (
+            {nextSession && !nextSession.confirmed_next_at ? (
               <div className="primary-session-block">
-                <div className="session-label"> <T>{"PRIMARY SESSION"}</T> </div>
+                <div className="session-label"> <T>{"NEXT SESSION"}</T> </div>
                 <div className="session-info">
                   <div>
                     <div className="session-date">
-                      {sessionDay} <T>{"· EVERY WEEK"}</T> </div>
+                      {sessionDay}</div>
                     <p>
                       {sessionTime} · {nextSession.location}
                     </p>
@@ -468,84 +429,11 @@ export default function Dashboard() {
                 </div>
               </div>
             ) : (
-              <div className="session-empty">
-                <EditableText as="p" contentKey="dashboard.text.6" label="Your primary session is not scheduled yet.">{"Your primary session is not scheduled yet."}</EditableText>
-                <span> <T>{"Check back here for the weekly day, time, and location."}</T> </span>
+              !nextSession?.confirmed_next_at && <div className="session-empty">
+                <EditableText as="p" contentKey="dashboard.text.6" label="Your next session is not scheduled yet.">{"Your next session is not scheduled yet."}</EditableText>
+                <span> <T>{"Check back here for the next day, time, and location."}</T> </span>
               </div>
             )}
-            {secondarySession && (
-              <div className="secondary-session-block">
-                <div className="session-label"> <T>{"SECONDARY SESSION"}</T> </div>
-                <div className="session-info">
-                  <div>
-                    <div className="session-date">
-                      {t(weeklyDayLabel(
-                        secondarySession.weekly_day,
-                      )).toUpperCase()}{" "} <T>{"· EVERY WEEK"}</T> </div>
-                    <p>
-                      {new Date(
-                        "1970-01-01T" + secondarySession.start_time,
-                      ).toLocaleTimeString(locale, {
-                        hour: "numeric",
-                        minute: "2-digit",
-                      })}{" "}
-                      · {secondarySession.location}
-                    </p>
-                    <b>{secondarySession.title}</b>
-                  </div>
-                  <CheckCircle2 size={40} />
-                </div>
-              </div>
-            )}
-            {addonSessions.length > 0 && (
-              <div className="reserved-sessions">
-                <div className="session-label"> <T>{"OTHER SESSIONS RESERVED"}</T> </div>
-                {addonSessions.map((session) => {
-                  const time = new Date(
-                    "1970-01-01T" + session.start_time,
-                  ).toLocaleTimeString(locale, {
-                    hour: "numeric",
-                    minute: "2-digit",
-                  });
-                  return (
-                    <div className="reserved-session-row" key={session.id}>
-                      <div>
-                        <b>
-                          {session.weekly_day !== null
-                            ? `${t(weeklyDayLabel(session.weekly_day))} ${t("· EVERY WEEK")}`
-                            : new Date(
-                                session.session_date + "T12:00:00",
-                              ).toLocaleDateString(locale, {
-                                weekday: "short",
-                                month: "short",
-                                day: "numeric",
-                              })}
-                        </b>
-                        <span>
-                          {time} · {session.location}
-                        </span>
-                      </div>
-                      <small>
-                        {session.status === "requested"
-                          ? t("Requested")
-                          : session.title}
-                      </small>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-          <div className="dash-card next-session">
-            <EditableText as="h2" contentKey="dashboard.text.7" label="Next session">{"Next session"}</EditableText>
-            <div className="session-info">
-              <div>
-                <div className="session-date"> <T>{"SAT 15"}</T> </div>
-                <EditableText as="p" contentKey="dashboard.text.8" label="10:00 AM · Kendall Skatepark">{"10:00 AM · Kendall Skatepark"}</EditableText>
-                <EditableText as="b" contentKey="dashboard.text.9" label="MSA Member Session">{"MSA Member Session"}</EditableText>
-              </div>
-              <CheckCircle2 size={48} />
-            </div>
           </div>
           <div className="dash-card">
             <EditableText as="h2" contentKey="dashboard.text.10" label="Skater profile">{"Skater profile"}</EditableText>

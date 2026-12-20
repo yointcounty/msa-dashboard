@@ -225,22 +225,25 @@ export default function CoachTeamPage() {
               .filter((entry) => entry.actor_user_id === item.user_id)
               .slice(0, 3);
             return (
-              <article
+              <details
                 key={item.user_id}
+                open={item.status === "pending"}
                 style={{
                   background: "#fff",
                   borderRadius: 16,
-                  padding: 18,
                   border: "1px solid #e1e2dc",
+                  overflow: "hidden",
                 }}
               >
-                <div
+                <summary
                   style={{
                     display: "flex",
                     justifyContent: "space-between",
                     gap: 16,
                     alignItems: "flex-start",
                     flexWrap: "wrap",
+                    padding: 18,
+                    cursor: "pointer",
                   }}
                 >
                   <div
@@ -286,7 +289,9 @@ export default function CoachTeamPage() {
                       </span>
                     </div>
                   </div>
-
+                  <strong style={{ fontSize: 12, opacity: 0.65 }}> <T>{"View profile"}</T> </strong>
+                </summary>
+                <div style={{ padding: "0 18px 18px" }}>
                   {item.status === "pending" && (
                     <div style={{ display: "flex", gap: 8 }}>
                       <button
@@ -316,7 +321,6 @@ export default function CoachTeamPage() {
                       > <T>{"Decline"}</T> </button>
                     </div>
                   )}
-                </div>
 
                 {item.status === "approved" && (
                   <div
@@ -354,7 +358,8 @@ export default function CoachTeamPage() {
                     )}
                   </div>
                 )}
-              </article>
+                </div>
+              </details>
             );
           })}
         </div>
