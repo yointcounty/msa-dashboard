@@ -25,5 +25,11 @@ export function calendarCacheInput(text:string,customers:any[],families:any[],co
  const familyIds=sorted(families.map(f=>({skater_id:f.skater_id,customer_id:f.customer_id,name:f.name})),'skater_id');
  const staff=sorted(coaches.map(c=>({display_name:c.display_name,square_team_id:c.square_team_id,square_customer_id:c.square_customer_id})),'display_name');
  const reservations=sorted(holds.map(h=>({booking_id:h.booking_id,skater_id:h.skater_id,session_date:h.session_date})),'booking_id');
- return text.replace(/^DTSTAMP[:;][^\r\n]*(?:\r?\n[ \t][^\r\n]*)*/gm,'')+JSON.stringify([new Date(now).toISOString().slice(0,10),identities,familyIds,staff,reservations]);
+ const normalized=text.replace(/^DTSTAMP[:;][^\r\n]*(?:\r?\n[ \t][^\r\n]*)*/gm,'');
+ // The same Google export also changes component order on every request.
+ // Sort whole components, never their individual properties: UID/date pairing
+ // and per-instance cancellations must remain intact.
+ const components=/^BEGIN:(VEVENT|VTIMEZONE)\r?\n[\s\S]*?^END:\1\r?$/gm;
+ const blocks=normalized.match(components)||[];
+ return normalized.replace(components,'')+blocks.sort().join('\n')+JSON.stringify([new Date(now).toISOString().slice(0,10),identities,familyIds,staff,reservations]);
 }

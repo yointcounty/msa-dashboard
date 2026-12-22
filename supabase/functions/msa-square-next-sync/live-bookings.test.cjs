@@ -15,6 +15,12 @@ test('calendar cache ignores export timestamps and irrelevant customer metadata,
  assert.notEqual(input(text),input(text.replace('DTSTART:20261226T140000Z','DTSTART:20261227T150000Z')));
  assert.notEqual(input(text),input(text+'\r\nEXDATE:20261226T140000Z'));
 });
+test('calendar cache ignores component order but preserves which booking owns each date',()=>{
+ const a='BEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261226T140000Z\r\nEND:VEVENT\r\n',b='BEGIN:VEVENT\r\nUID:b\r\nDTSTART:20261227T140000Z\r\nEND:VEVENT\r\n';
+ const input=body=>lib.calendarCacheInput('BEGIN:VCALENDAR\r\n'+body+'END:VCALENDAR',[],[],[],[],0);
+ assert.equal(input(a+b),input(b+a));
+ assert.notEqual(input(a+b),input(a.replace('20261226','20261227')+b.replace('20261227','20261226')));
+});
 test('verifies Square signature and rejects changed body URL key and malformed signature',async()=>{
  const key='test-signature-key-only-not-production',url='https://example.com/hook',body='{"type":"booking.updated"}';
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);
