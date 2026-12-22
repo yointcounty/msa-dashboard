@@ -7,6 +7,14 @@ test('out-of-order older event cannot resurrect canceled booking',()=>{const can
 test('another family cannot overwrite an existing booking',()=>assert.deepEqual(lib.mergeLiveBookings([b],[{...b,customer_id:'other',version:99}]),[b]));
 test('signed payload cannot overwrite a calendar occurrence by coincidental ID',()=>{const c={...b,calendar_recurring:true};assert.deepEqual(lib.mergeLiveBookings([c],[{...b,version:99}]),[c]);});
 test('inputs and balances are untouched',()=>{const before=JSON.stringify(b);lib.mergeLiveBookings([b],[{...b,version:3}]);assert.equal(JSON.stringify(b),before);assert.equal('available' in lib.mergeLiveBookings([b],[])[0],false);});
+test('calendar cache ignores export timestamps and irrelevant customer metadata, not booking changes',()=>{
+ const now=Date.parse('2026-12-22T17:00Z'),text='BEGIN:VCALENDAR\r\nDTSTAMP:20261222T170000Z\r\nDTSTART:20261226T140000Z\r\nSTATUS:CONFIRMED\r\nEND:VCALENDAR';
+ const input=(value,customer={id:'parent',given_name:'A'})=>lib.calendarCacheInput(value,[customer],[],[],[],now);
+ assert.equal(input(text),input(text.replace('170000Z','180000Z'),{given_name:'A',id:'parent',updated_at:'irrelevant'}));
+ assert.notEqual(input(text),input(text.replace('CONFIRMED','CANCELLED')));
+ assert.notEqual(input(text),input(text.replace('DTSTART:20261226T140000Z','DTSTART:20261227T150000Z')));
+ assert.notEqual(input(text),input(text+'\r\nEXDATE:20261226T140000Z'));
+});
 test('verifies Square signature and rejects changed body URL key and malformed signature',async()=>{
  const key='test-signature-key-only-not-production',url='https://example.com/hook',body='{"type":"booking.updated"}';
  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),{name:'HMAC',hash:'SHA-256'},false,['sign']);

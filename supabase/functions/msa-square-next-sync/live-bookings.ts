@@ -17,3 +17,13 @@ export function mergeLiveBookings(current:any[],events:any[]){
  }
  return [...result.values()];
 }
+// Google regenerates DTSTAMP on export. Ignore that non-booking timestamp, but
+// retain DTSTART/EXDATE/STATUS/notes so a cancellation or move invalidates cache.
+export function calendarCacheInput(text:string,customers:any[],families:any[],coaches:any[],holds:any[],now:number){
+ const sorted=(items:any[],key:string)=>items.sort((a,b)=>String(a[key]).localeCompare(String(b[key])));
+ const identities=sorted(customers.map(c=>({id:c.id,given_name:c.given_name,family_name:c.family_name,email_address:c.email_address})),'id');
+ const familyIds=sorted(families.map(f=>({skater_id:f.skater_id,customer_id:f.customer_id,name:f.name})),'skater_id');
+ const staff=sorted(coaches.map(c=>({display_name:c.display_name,square_team_id:c.square_team_id,square_customer_id:c.square_customer_id})),'display_name');
+ const reservations=sorted(holds.map(h=>({booking_id:h.booking_id,skater_id:h.skater_id,session_date:h.session_date})),'booking_id');
+ return text.replace(/^DTSTAMP[:;][^\r\n]*(?:\r?\n[ \t][^\r\n]*)*/gm,'')+JSON.stringify([new Date(now).toISOString().slice(0,10),identities,familyIds,staff,reservations]);
+}

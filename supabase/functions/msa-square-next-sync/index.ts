@@ -1,7 +1,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.112.1';
 import {nextLessons} from '../msa-square-sync/square-next-lesson.ts';
 import {calendarBookings} from '../msa-square-sync/square-calendar.ts';
-import {verifySquare,mergeLiveBookings} from './live-bookings.ts';
+import {verifySquare,mergeLiveBookings,calendarCacheInput} from './live-bookings.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 const notification='https://epanlocaznmaydpnzomr.supabase.co/functions/v1/msa-square-next-sync';
 async function rpc(name:string,action:string,payload:any={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Session storage unavailable');return data;}
@@ -33,8 +33,7 @@ async function refresh(){
     const url=new URL(feed.url);if(url.origin!=='https://calendar.google.com'||!/^\/calendar\/ical\/[^/]+\/private-[a-zA-Z0-9]+\/basic\.ics$/.test(url.pathname)||url.search)throw new Error('Invalid calendar configuration');
     let r:Response;try{r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});}catch{throw new Error('Calendar export unavailable');}if(!r.ok)throw new Error('Calendar export unavailable');
     const text=await r.text();
-    const context=JSON.stringify([new Date(now).toISOString().slice(0,10),customers,config.families,config.coaches,calendar.holds]);
-    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text+context))),v=>v.toString(16).padStart(2,'0')).join('');
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(calendarCacheInput(text,customers,config.families,config.coaches,calendar.holds,now)))),v=>v.toString(16).padStart(2,'0')).join('');
     const {data:cached,error:readError}=await db.rpc('msa_square_next_calendar_cache',{p_action:'get',p_coach:feed.coach});if(readError)throw new Error('Calendar cache unavailable');
     if(cached.digest===digest){cacheHits++;return cached.bookings;}
     const previous=[...new Map([...ledger.bookings,...cached.bookings||[]].map((b:any)=>[b.id,b])).values()];
