@@ -1,0 +1,60 @@
+import {createClient} from 'npm:@supabase/supabase-js@2.112.1';
+import {nextLessons} from '../msa-square-sync/square-next-lesson.ts';
+import {calendarBookings} from '../msa-square-sync/square-calendar.ts';
+import {verifySquare,mergeLiveBookings} from './live-bookings.ts';
+const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
+const notification='https://epanlocaznmaydpnzomr.supabase.co/functions/v1/msa-square-next-sync';
+async function rpc(name:string,action:string,payload:any={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Session storage unavailable');return data;}
+const live=(a:string,p:any={})=>rpc('msa_square_server_live',a,p);
+async function refresh(){
+ const run=await live('begin');if(!run)return {status:'already_running'};
+ try{
+  let token=await rpc('msa_square_server_connection','get');
+  if(!token.access_token)throw new Error('Square connection unavailable');
+  if(Date.parse(token.expires_at)-Date.now()<7*86400000){
+   const r=await fetch('https://connect.squareup.com/oauth2/token',{method:'POST',headers:{'Content-Type':'application/json','Square-Version':'2026-11-18'},body:JSON.stringify({client_id:'sq0idp-xBUSf-XNPO19vHeIIl4CeQ',refresh_token:token.refresh_token,grant_type:'refresh_token'})});
+   if(!r.ok)throw new Error('Square connection needs attention');token={...token,...await r.json()};await rpc('msa_square_server_connection','save',token);
+  }
+  // Intentionally GET-only. No Square appointment, payment, invoice, or charge writes.
+  async function square(path:string){const r=await fetch('https://connect.squareup.com/v2'+path,{headers:{Authorization:`Bearer ${token.access_token}`,'Square-Version':'2026-11-18'},signal:AbortSignal.timeout(15000)});if(!r.ok)throw new Error('Square appointments unavailable');return r.json();}
+  const config=await rpc('msa_square_server_next_lessons','config'),ledger=await rpc('msa_square_server_ledger','config'),calendar=await rpc('msa_square_server_calendar','config');
+  const now=Date.now(),end=now+100*86400000,bookings:any[]=[];
+  for(let from=now-86400000;from<end;from+=30*86400000){
+   let cursor='';for(let page=0;page<100;page++){
+    const path=`/bookings?limit=100&start_at_min=${encodeURIComponent(new Date(from).toISOString())}&start_at_max=${encodeURIComponent(new Date(Math.min(end,from+30*86400000)).toISOString())}${cursor?'&cursor='+encodeURIComponent(cursor):''}`;
+    const data=await square(path);bookings.push(...data.bookings||[]);if(!data.cursor)break;if(cursor===data.cursor||page===99)throw new Error('Incomplete Square appointments');cursor=data.cursor;
+   }
+  }
+  let recurring=0;
+  if(calendar.feeds.length){
+   const ids=[...new Set([...config.families.map((a:any)=>a.customer_id),...config.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
+   const customers=await Promise.all(ids.map(async(id:any)=>(await square('/customers/'+encodeURIComponent(id))).customer));
+   const exports=await Promise.all(calendar.feeds.map(async(feed:any)=>{
+    const url=new URL(feed.url);if(url.origin!=='https://calendar.google.com'||!/^\/calendar\/ical\/[^/]+\/private-[a-zA-Z0-9]+\/basic\.ics$/.test(url.pathname)||url.search)throw new Error('Invalid calendar configuration');
+    let r:Response;try{r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});}catch{throw new Error('Calendar export unavailable');}if(!r.ok)throw new Error('Calendar export unavailable');
+    return calendarBookings(await r.text(),feed,customers,ledger.accounts,config.coaches,calendar.holds,ledger.bookings,now).bookings;
+   }));
+   for(const rows of exports){bookings.push(...rows);recurring+=rows.length;}
+  }
+  const events=await live('events');
+  const projection=nextLessons(config.families,mergeLiveBookings(bookings,events.bookings),config.coaches,Date.now());
+  await rpc('msa_square_server_next_lessons','commit',{rows:projection.rows});
+  const summary={families:projection.rows.length,next_sessions:projection.rows.filter((r:any)=>r.confirmed_next_at).length,recurring,coach_reviews:projection.review.length};
+  await live('finish',{id:run.id,status:'success',summary});return {status:'success',...summary};
+ }catch{await live('finish',{id:run.id,status:'failed',summary:{error:'Session refresh failed; last saved session details preserved.'}});throw new Error('Session refresh unavailable');}
+}
+Deno.serve(async(req:Request)=>{
+ if(req.method!=='POST')return new Response('Method not allowed',{status:405});
+ try{
+  const key=await rpc('msa_square_server_job','key');
+  if(req.headers.get('authorization')===`Bearer ${key.key}`)return Response.json(await refresh());
+  if(Number(req.headers.get('content-length')||0)>1048576)return new Response('Too large',{status:413});
+  const body=await req.text();if(body.length>1048576)return new Response('Too large',{status:413});
+  const config=await live('config'),signature=req.headers.get('x-square-hmacsha256-signature')||'';
+  if(!config.signature_key||!await verifySquare(body,signature,config.signature_key,notification))return new Response('Invalid signature',{status:403});
+  const event=JSON.parse(body);
+  const received=await live('receive',event);
+  if(received.accepted&&!received.duplicate)EdgeRuntime.waitUntil(refresh().catch(()=>{}));
+  return Response.json({received:true,ignored:!!received.ignored});
+ }catch{return new Response('Session update unavailable',{status:503});}
+});

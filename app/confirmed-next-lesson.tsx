@@ -17,8 +17,9 @@ export default function ConfirmedNextLesson({ session: fallback, skaterId }: { s
     void load().catch(()=>{if(active)setSnapshot({id:skaterId,session:null});});
     const refresh=()=>void load().catch(()=>{});
     window.addEventListener("focus",refresh);
-    const timer=window.setInterval(refresh,60000);
-    return ()=>{active=false;window.removeEventListener("focus",refresh);window.clearInterval(timer);};
+    const channel=supabase.channel(`next-lesson:${skaterId}`).on("postgres_changes",{event:"*",schema:"public",table:"skater_square_next_lessons",filter:`skater_id=eq.${skaterId}`},refresh).subscribe();
+    const timer=window.setInterval(refresh,15000);
+    return ()=>{active=false;window.removeEventListener("focus",refresh);window.clearInterval(timer);void supabase.removeChannel(channel);};
   },[skaterId,fallback]);
   const session=snapshot?.id===skaterId?snapshot.session:null;
   if (!session?.confirmed_next_at) return session?.confirmed_reviewed_at ? <div className="confirmed-next-lesson"><small>{t("NEXT CONFIRMED LESSON")}</small><p>{t("No upcoming lesson was found in Square at the last review. Please confirm the next booking with your coach.")}</p><small>{t("Verified with Square")}: {new Date(session.confirmed_reviewed_at).toLocaleDateString(locale,{timeZone:"America/New_York"})}</small></div> : null;
@@ -28,6 +29,6 @@ export default function ConfirmedNextLesson({ session: fallback, skaterId }: { s
     <b>{new Date(session.confirmed_next_at).toLocaleString(locale,{timeZone:"America/New_York",weekday:"long",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})} ET</b>
     <p>{t("Coach")}: {session.confirmed_coach?.trim() || t("Ask us")}</p>
     <p>{session.confirmed_location?.trim() || t("Ask us")}</p>
-    {session.confirmed_reviewed_at && <small>{t("Verified with Square")}: {new Date(session.confirmed_reviewed_at).toLocaleString(locale,{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} ET · {t("Updates daily")}</small>}
+    {session.confirmed_reviewed_at && <small>{t("Verified with Square")}: {new Date(session.confirmed_reviewed_at).toLocaleString(locale,{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} ET · {t("Automatic session updates")}</small>}
   </div>;
 }
