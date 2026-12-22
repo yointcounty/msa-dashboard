@@ -47,7 +47,11 @@ Deno.serve(async(req:Request)=>{
  if(req.method!=='POST')return new Response('Method not allowed',{status:405});
  try{
   const key=await rpc('msa_square_server_job','key');
-  if(req.headers.get('authorization')===`Bearer ${key.key}`)return Response.json(await refresh());
+  if(req.headers.get('authorization')===`Bearer ${key.key}`){
+   const options=await req.json().catch(()=>({}));
+   if(options.retry===true){const {data,error}=await db.rpc('msa_square_next_due');if(error)throw new Error('Retry status unavailable');if(!data)return Response.json({status:'idle'});}
+   return Response.json(await refresh());
+  }
   if(Number(req.headers.get('content-length')||0)>1048576)return new Response('Too large',{status:413});
   const body=await req.text();if(body.length>1048576)return new Response('Too large',{status:413});
   const config=await live('config'),signature=req.headers.get('x-square-hmacsha256-signature')||'';
