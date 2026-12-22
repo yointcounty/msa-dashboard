@@ -25,6 +25,8 @@ import SessionCredits from "../session-credits";
 import SkillChecklist from "./skill-checklist";
 import FamilyMediaGallery from "./family-media-gallery";
 import ConfirmedNextLesson, { type ConfirmedLesson } from "../confirmed-next-lesson";
+import {useConfirmedLesson} from '../use-confirmed-lesson';
+import {usesSquareSchedule} from '../lib/next-session';
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -86,6 +88,8 @@ export default function Dashboard() {
   const [notifications, setNotifications] = useState<Notice[]>([]);
   const [coachNote, setCoachNote] = useState<CoachNote | null>(null);
   const [nextSession, setNextSession] = useState<NextSession | null>(null);
+  const {session:confirmedNext,loading:nextLoading}=useConfirmedLesson(account?.skaterId||'');
+  const squareManaged=usesSquareSchedule(confirmedNext);
   const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [toast, setToast] = useState("");
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(
@@ -256,6 +260,14 @@ export default function Dashboard() {
   }
 
   function addReminder() {
+    if(squareManaged){
+      if(!confirmedNext?.confirmed_next_at||Date.parse(confirmedNext.confirmed_next_at)<=Date.now()){notify("Your coach has not scheduled the next session yet.");return;}
+      const start=new Date(confirmedNext.confirmed_next_at),end=new Date(start.getTime()+3600000);
+      const utc=(date:Date)=>date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+      const escape=(value:string)=>value.replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,'\\$&');
+      const ics=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Miami Skate Academy//Skater Portal//EN','BEGIN:VEVENT',`UID:msa-${account?.skaterId}-${utc(start)}@miamiskateacademy.com`,`DTSTAMP:${utc(new Date())}`,`DTSTART:${utc(start)}`,`DTEND:${utc(end)}`,'SUMMARY:MSA Session',`LOCATION:${escape(confirmedNext.confirmed_location||'Ask us')}`,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+      const url=URL.createObjectURL(new Blob([ics],{type:'text/calendar;charset=utf-8'}));const link=document.createElement('a');link.href=url;link.download='msa-next-session.ics';document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);notify("Calendar reminder downloaded.");return;
+    }
     if (!nextSession) {
       notify("Your coach has not scheduled the next session yet.");
       return;
@@ -412,8 +424,8 @@ export default function Dashboard() {
               </div>
               <CalendarPlus />
             </div>
-            <ConfirmedNextLesson session={nextSession} skaterId={account.skaterId} />
-            {nextSession && !nextSession.confirmed_next_at ? (
+            <ConfirmedNextLesson session={confirmedNext} />
+            {!nextLoading&&!squareManaged&&(nextSession ? (
               <div className="primary-session-block">
                 <div className="session-label"> <T>{"NEXT SESSION"}</T> </div>
                 <div className="session-info">
@@ -429,11 +441,11 @@ export default function Dashboard() {
                 </div>
               </div>
             ) : (
-              !nextSession?.confirmed_next_at && <div className="session-empty">
+              <div className="session-empty">
                 <EditableText as="p" contentKey="dashboard.text.6" label="Your next session is not scheduled yet.">{"Your next session is not scheduled yet."}</EditableText>
                 <span> <T>{"Check back here for the next day, time, and location."}</T> </span>
               </div>
-            )}
+            ))}
           </div>
           <div className="dash-card">
             <EditableText as="h2" contentKey="dashboard.text.10" label="Skater profile">{"Skater profile"}</EditableText>

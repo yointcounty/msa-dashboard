@@ -29,3 +29,17 @@ test('canceling earliest session advances to next active session',()=>{
 test('unknown or ambiguous location stays empty for the Ask us display fallback',()=>{
  for(const seller_note of ['', 'Location to be decided', 'Haulover or Kendall Skatepark'])assert.equal(result([{...b,seller_note}]).rows[0].confirmed_location,'');
 });
+
+test('cancellations and reschedules stay isolated across all eight linked families',()=>{
+ const all=Array.from({length:8},(_,i)=>({skater_id:'skater-'+i,customer_id:'parent-'+i,name:'Skater '+i}));
+ const input=all.map((f,i)=>({...b,id:'booking-'+i,customer_id:f.customer_id,version:1}));
+ for(let i=0;i<8;i++){
+  const changed={...input[i],version:2,status:'CANCELLED_BY_SELLER'};
+  const canceled=lib.nextLessons(all,[...input,changed],coaches,now).rows;
+  assert.equal(canceled[i].confirmed_next_at,null);assert.equal(canceled.filter(r=>r.confirmed_next_at).length,7);
+  const moved={...input[i],version:2,start_at:'2026-12-25T21:30:00Z',seller_note:'Coach Andrew at Haulover'};
+  const updated=lib.nextLessons(all,[...input,moved],coaches,now).rows;
+  assert.equal(updated[i].confirmed_next_at,moved.start_at);assert.equal(updated[i].confirmed_coach,'Andrew');assert.equal(updated[i].confirmed_location,'Haulover');
+  assert.equal(updated.filter(r=>r.confirmed_coach==='Chris').length,7);
+ }
+});

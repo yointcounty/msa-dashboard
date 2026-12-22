@@ -6,6 +6,8 @@ import SessionCredits from "../session-credits";
 import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import FamilyFinder from "./family-finder";
 import ConfirmedNextLesson, { type ConfirmedLesson } from "../confirmed-next-lesson";
+import {useConfirmedLesson} from '../use-confirmed-lesson';
+import {confirmedSchedule,usesSquareSchedule} from '../lib/next-session';
 import { scheduleChanged } from "../lib/coach-workspace";
 import { filterSkills, type SkillFilter } from "../lib/skill-filters";
 import {
@@ -94,12 +96,15 @@ export default function CoachPortal() {
   const [savedNote, setSavedNote] = useState("");
   const [overallNote, setOverallNote] = useState("");
   const [nextSession, setNextSession] = useState<NextSession | null>(null);
+  const {session:confirmedNext,loading:confirmedLoading}=useConfirmedLesson(selected);
+  const squareManaged=usesSquareSchedule(confirmedNext);
   const [sessionDraft, setSessionDraft] = useState({
     weekly_day: "",
     start_time: "",
     location: "",
     title: "MSA Member Session",
   });
+  const sessionEditor=squareManaged?{...sessionDraft,...confirmedSchedule(confirmedNext)}:sessionDraft;
   const unsaved = loadedSkater === selected && (
     dirtySkills.size > 0 ||
     overallNote !== savedNote ||
@@ -876,17 +881,18 @@ export default function CoachPortal() {
             {!selected && <p>{t("Choose a family with a linked skater to edit skills and schedules.")}</p>}
             <fieldset className="coach-editor-workspace" disabled={busy || savingAll || mediaBusy || loadedSkater !== selected || !selected} hidden={loadedSkater !== selected || !selected}>
             <SessionCredits key={selected} skaterId={selected} coaching />
-            <ConfirmedNextLesson session={nextSession} skaterId={selected} />
+            <ConfirmedNextLesson session={confirmedNext} />
             <section id="coach-primary" className="next-session-editor">
               <div>
                 <p className="eyebrow">
                   <span /> <T>{"Next session"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.15" label={"NEXT SESSION"}>{"NEXT SESSION"}</EditableText>
-                <EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>
+                {squareManaged?<p>{t("Managed in Square. Cancel or reschedule there; both portal views update automatically.")}</p>:<EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>}
               </div>
               <div className="session-editor-fields">
                 <label> <T>{"Title"}</T> <input
-                    value={sessionDraft.title}
+                    value={sessionEditor.title}
+                    readOnly={squareManaged||confirmedLoading}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
                         ...draft,
@@ -896,8 +902,9 @@ export default function CoachPortal() {
                     placeholder="MSA Member Session"
                   />
                 </label>
-                <label> <T>{"Weekly day"}</T> <select
-                    value={sessionDraft.weekly_day}
+                <label> <T>{squareManaged?"Date":"Weekly day"}</T> {squareManaged?<input type="date" value={confirmedSchedule(confirmedNext).session_date||''} readOnly />:<select
+                    value={sessionEditor.weekly_day}
+                    disabled={confirmedLoading}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
                         ...draft,
@@ -913,11 +920,12 @@ export default function CoachPortal() {
                     <option value="4"> <T>{"Thursday"}</T> </option>
                     <option value="5"> <T>{"Friday"}</T> </option>
                     <option value="6"> <T>{"Saturday"}</T> </option>
-                  </select>
+                  </select>}
                 </label>
                 <label> <T>{"Time"}</T> <input
                     type="time"
-                    value={sessionDraft.start_time}
+                    value={sessionEditor.start_time}
+                    readOnly={squareManaged||confirmedLoading}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
                         ...draft,
@@ -927,7 +935,8 @@ export default function CoachPortal() {
                   />
                 </label>
                 <label className="session-location-field"> <T>{"Location"}</T> <input
-                    value={sessionDraft.location}
+                    value={t(sessionEditor.location)}
+                    readOnly={squareManaged||confirmedLoading}
                     onChange={(event) =>
                       setSessionDraft((draft) => ({
                         ...draft,
@@ -939,7 +948,7 @@ export default function CoachPortal() {
                 </label>
               </div>
               <div className="session-editor-actions">
-                <button onClick={saveNextSession} disabled={busy}>
+                <button onClick={saveNextSession} disabled={busy||squareManaged||confirmedLoading}>
                   <CalendarDays size={16} />{" "}
                   {t(nextSession
                     ? "Update next session"
@@ -949,7 +958,7 @@ export default function CoachPortal() {
                   <button
                     className="text-button"
                     onClick={clearNextSession}
-                    disabled={busy}
+                    disabled={busy||squareManaged||confirmedLoading}
                   > <T>{"Clear next session"}</T> </button>
                 )}
               </div>

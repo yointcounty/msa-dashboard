@@ -1,18 +1,23 @@
 import ICAL from 'npm:ical.js@2.2.1';
 const norm=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();
-const localDay=(d:Date)=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
+const dayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+const localDay=(d:Date)=>dayFormat.format(d);
 // Expand the actual Square-exported RRULE/RDATE/EXDATE and per-instance overrides.
 // Never synthesize reservations from the portal's weekly preferences.
 export function calendarBookings(text:string,feed:any,customers:any[],accounts:any[],coaches:any[],holds:any[],cached:any[],now:number){
  if(!text.includes('BEGIN:VCALENDAR')||!text.includes('END:VCALENDAR')||text.length>10000000)throw new Error('Invalid calendar export');
  const root=new ICAL.Component(ICAL.parse(text));
  for(const zone of root.getAllSubcomponents('vtimezone'))ICAL.TimezoneService.register(new ICAL.Timezone(zone));
- const events=root.getAllSubcomponents('vevent').map((c:any)=>new ICAL.Event(c));
+ // Index exceptions once. Do not construct Event objects for thousands of old
+ // standalone bookings or scan that entire history once per recurring series.
+ const components=root.getAllSubcomponents('vevent'),exceptions=new Map<string,any[]>();
+ for(const c of components){if(!c.hasProperty('recurrence-id'))continue;const uid=String(c.getFirstPropertyValue('uid'));const list=exceptions.get(uid)||[];list.push(c);exceptions.set(uid,list);}
  const from=now-32*86400000,to=now+100*86400000;
  const raw:any[]=[];let unmatched=0,series=0;
- for(const master of events.filter((e:any)=>!e.isRecurrenceException())){
-  if(!master.isRecurring())continue;series++;
-  for(const ex of events.filter((e:any)=>e.isRecurrenceException()&&e.uid===master.uid))master.relateException(ex);
+ for(const component of components){
+  if(component.hasProperty('recurrence-id')||!component.hasProperty('rrule')&&!component.hasProperty('rdate'))continue;
+  const master=new ICAL.Event(component);series++;
+  for(const ex of exceptions.get(master.uid)||[])master.relateException(new ICAL.Event(ex));
   const add=(occ:any,forcedCanceled=false)=>{
    const d=master.getOccurrenceDetails(occ),item=d.item;
    const start=d.startDate.toJSDate().getTime(),original=occ.toJSDate().getTime();

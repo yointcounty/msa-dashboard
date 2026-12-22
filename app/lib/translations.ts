@@ -1,6 +1,7 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "Managed in Square. Cancel or reschedule there; both portal views update automatically.": "Se gestiona en Square. Cancela o cambia la cita allí; ambas vistas del portal se actualizan automáticamente.",
   "Automatic session updates": "Actualización automática de sesiones",
   "Ask us": "Pregúntanos",
   "Verified sessions refresh daily from Square and linked staff calendars. Canceled sessions are excluded; weekly schedule preferences do not spend credits.": "Las sesiones verificadas se actualizan a diario desde Square y los calendarios vinculados. Las cancelaciones se excluyen; las preferencias semanales no consumen créditos.",
