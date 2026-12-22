@@ -26,8 +26,8 @@ export default function ConfirmedNextLesson({ session: fallback, skaterId }: { s
   return <div className="confirmed-next-lesson">
     <div><CalendarDays size={21} aria-hidden="true" /><small>{t("NEXT CONFIRMED LESSON")}</small></div>
     <b>{new Date(session.confirmed_next_at).toLocaleString(locale,{timeZone:"America/New_York",weekday:"long",month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"})} ET</b>
-    {session.confirmed_coach && <p>{t("Coach")}: {session.confirmed_coach}</p>}
-    {session.confirmed_location && <p>{session.confirmed_location}</p>}
+    <p>{t("Coach")}: {session.confirmed_coach?.trim() || t("Ask us")}</p>
+    <p>{session.confirmed_location?.trim() || t("Ask us")}</p>
     {session.confirmed_reviewed_at && <small>{t("Verified with Square")}: {new Date(session.confirmed_reviewed_at).toLocaleString(locale,{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})} ET · {t("Updates daily")}</small>}
   </div>;
 }

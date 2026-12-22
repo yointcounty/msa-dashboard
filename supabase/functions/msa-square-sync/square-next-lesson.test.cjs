@@ -13,3 +13,19 @@ test('coach booked as customer requires same time AND named skater, not parent N
 test('canceled staff pairing cannot assign a coach',()=>assert.equal(result([b,{...b,id:'staff',customer_id:'coach-nicole',seller_note:'Thomas',status:'CANCELLED_BY_SELLER'}]).rows[0].confirmed_coach,'Chris'));
 test('unknown explicit coach stays blank with review; no notes means blank location',()=>{const r=result([{...b,seller_note:'With Coach Unknown'}]);assert.equal(r.rows[0].confirmed_coach,'');assert.equal(r.review.length,1);assert.equal(r.rows[0].confirmed_location,'');});
 test('source data and families never mutated; balances never part of output',()=>{const before=JSON.stringify([families,b]);const r=result([b]);assert.equal(JSON.stringify([families,b]),before);assert.equal('available' in r.rows[0],false);});
+
+test('rescheduled booking replaces date time coach and location without old details',()=>{
+ const moved={...b,version:2,start_at:'2026-12-23T21:30:00Z',seller_note:'Coach Andrew at Haulover'};
+ const r=result([{...b,version:1,seller_note:'Kendall Skatepark'},moved]).rows[0];
+ assert.equal(r.confirmed_next_at,moved.start_at);assert.equal(r.confirmed_coach,'Andrew');assert.equal(r.confirmed_location,'Haulover');
+});
+
+test('canceling earliest session advances to next active session',()=>{
+ const later={...b,id:'later',start_at:'2026-12-24T15:00:00Z'};
+ const r=result([b,later,{...b,version:2,status:'CANCELLED_BY_CUSTOMER'}]).rows[0];
+ assert.equal(r.confirmed_booking_id,'later');assert.equal(r.confirmed_next_at,later.start_at);
+});
+
+test('unknown or ambiguous location stays empty for the Ask us display fallback',()=>{
+ for(const seller_note of ['', 'Location to be decided', 'Haulover or Kendall Skatepark'])assert.equal(result([{...b,seller_note}]).rows[0].confirmed_location,'');
+});
