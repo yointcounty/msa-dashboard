@@ -8,3 +8,7 @@ export function confirmedSchedule(session:ConfirmedLesson|null){
  return {weekly_day:String(new Date(date+'T12:00:00Z').getUTCDay()),start_time:`${get('hour')}:${get('minute')}`,location:session?.confirmed_location?.trim()||'Ask us',session_date:date};
 }
 export const usesSquareSchedule=(session:ConfirmedLesson|null)=>!!session?.confirmed_reviewed_at;
+export function manualSessionDraft(session:ConfirmedLesson|null,title:string){
+ const fields=confirmedSchedule(session);
+ return {date:fields.session_date||'',start_time:fields.start_time,location:fields.location,coach:session?.confirmed_coach||'',title};
+}

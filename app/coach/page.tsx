@@ -7,7 +7,7 @@ import { ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
 import FamilyFinder from "./family-finder";
 import ConfirmedNextLesson, { type ConfirmedLesson } from "../confirmed-next-lesson";
 import {useConfirmedLesson} from '../use-confirmed-lesson';
-import {confirmedSchedule,usesSquareSchedule} from '../lib/next-session';
+import {confirmedSchedule,usesSquareSchedule,manualSessionDraft} from '../lib/next-session';
 import SyncHealthPanel from './sync-health-panel';
 import { scheduleChanged } from "../lib/coach-workspace";
 import { filterSkills, type SkillFilter } from "../lib/skill-filters";
@@ -97,19 +97,25 @@ export default function CoachPortal() {
   const [savedNote, setSavedNote] = useState("");
   const [overallNote, setOverallNote] = useState("");
   const [nextSession, setNextSession] = useState<NextSession | null>(null);
-  const {session:confirmedNext,loading:confirmedLoading}=useConfirmedLesson(selected);
+  const {session:confirmedNext,loading:confirmedLoading,refresh:refreshConfirmed}=useConfirmedLesson(selected);
   const squareManaged=usesSquareSchedule(confirmedNext);
+  const isHeadCoach=coachProfile?.email.trim().toLowerCase()==='jt@yointcounty.com';
+  const [manualDraft,setManualDraft]=useState<(ReturnType<typeof manualSessionDraft>&{skater_id:string})|null>(null);
   const [sessionDraft, setSessionDraft] = useState({
     weekly_day: "",
     start_time: "",
     location: "",
     title: "MSA Member Session",
   });
-  const sessionEditor=squareManaged?{...sessionDraft,...confirmedSchedule(confirmedNext)}:sessionDraft;
+  const liveEditor=squareManaged?{...sessionDraft,...confirmedSchedule(confirmedNext)}:sessionDraft;
+  const activeManual=manualDraft?.skater_id===selected?manualDraft:null;
+  const headDraft=activeManual||(squareManaged?manualSessionDraft(confirmedNext,sessionDraft.title):{...manualSessionDraft(confirmedNext,sessionDraft.title),date:nextSession?.session_date||'',start_time:sessionDraft.start_time,location:sessionDraft.location});
+  const sessionEditor=isHeadCoach&&activeManual?{...liveEditor,...activeManual}:liveEditor;
+  function editManual(patch:Partial<ReturnType<typeof manualSessionDraft>>){setManualDraft({...headDraft,...patch,skater_id:selected});}
   const unsaved = loadedSkater === selected && (
     dirtySkills.size > 0 ||
     overallNote !== savedNote ||
-    scheduleChanged(sessionDraft, nextSession, "MSA Member Session")
+    scheduleChanged(sessionDraft, nextSession, "MSA Member Session") || !!activeManual
   );
   function chooseSkater(id: string) {
     if (id === selected) return true;
@@ -118,6 +124,7 @@ export default function CoachPortal() {
     progressRequest.current++; mediaRequest.current++;
     setLoadedSkater(""); setRecordError(false); setMediaItems([]); setDirtySkills(new Set());
     setSkillSearch(""); setSkillFilter("all");
+    setManualDraft(null);
     setSelected(id); return true;
   }
   function chooseFamily(id: string) {
@@ -500,6 +507,13 @@ export default function CoachPortal() {
     );
   }
   async function saveNextSession() {
+    if(isHeadCoach){
+      if(!headDraft.date||!headDraft.start_time){setMessage(t('Choose a future date and time before saving.'));return;}
+      setBusy(true);
+      try{const {error}=await supabase.rpc('head_coach_next_session',{p_skater_id:selected,p_action:'save',p_date:headDraft.date,p_time:headDraft.start_time,p_coach:headDraft.coach,p_location:headDraft.location,p_title:headDraft.title});if(error)throw error;
+       setManualDraft(null);setSessionDraft(d=>({...d,title:headDraft.title}));setNextSession(s=>s?{...s,title:headDraft.title}:s);refreshConfirmed();setMessage(t('Manual session saved. The next successful Square refresh will replace it. No Square appointment, credit, or charge was changed.'));
+      }catch{setMessage(t('Could not save. Use your head-coach account and a valid future Miami date and time.'));}finally{setBusy(false);}return;
+    }
     if (
       !selected ||
       sessionDraft.weekly_day === "" ||
@@ -544,6 +558,10 @@ export default function CoachPortal() {
     );
   }
   async function clearNextSession() {
+    if(isHeadCoach){
+      if(!window.confirm(t('Clear the portal session? Square will restore its next booking at the next successful refresh. This does not cancel in Square.')))return;
+      setBusy(true);try{const {error}=await supabase.rpc('head_coach_next_session',{p_skater_id:selected,p_action:'clear'});if(error)throw error;setManualDraft(null);refreshConfirmed();setMessage(t('Portal session cleared. Square updates remain active. No credits or charges were changed.'));}catch{setMessage(t('Could not clear this session. Saved information is unchanged.'));}finally{setBusy(false);}return;
+    }
     if (
       !selected ||
       !nextSession ||
@@ -889,13 +907,13 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> <T>{"Next session"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.15" label={"NEXT SESSION"}>{"NEXT SESSION"}</EditableText>
-                {squareManaged?<p>{t("Managed in Square. Cancel or reschedule there; both portal views update automatically.")}</p>:<EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>}
+                {isHeadCoach?<p>{t('Head-coach manual edits are allowed. The next successful Square refresh replaces them. Saving or clearing here does not change Square appointments, credits, or charges.')}</p>:squareManaged?<p>{t("Managed in Square. Cancel or reschedule there; both portal views update automatically.")}</p>:<EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>}
               </div>
               <div className="session-editor-fields">
                 <label> <T>{"Title"}</T> <input
                     value={sessionEditor.title}
-                    readOnly={squareManaged||confirmedLoading}
-                    onChange={(event) =>
+                    readOnly={(squareManaged&&!isHeadCoach)||confirmedLoading}
+                    onChange={(event) => isHeadCoach?editManual({title:event.target.value}):
                       setSessionDraft((draft) => ({
                         ...draft,
                         title: event.target.value,
@@ -904,7 +922,7 @@ export default function CoachPortal() {
                     placeholder="MSA Member Session"
                   />
                 </label>
-                <label> <T>{squareManaged?"Date":"Weekly day"}</T> {squareManaged?<input type="date" value={confirmedSchedule(confirmedNext).session_date||''} readOnly />:<select
+                <label> <T>{squareManaged||isHeadCoach?"Date":"Weekly day"}</T> {squareManaged||isHeadCoach?<input type="date" value={isHeadCoach?headDraft.date:confirmedSchedule(confirmedNext).session_date||''} readOnly={!isHeadCoach||confirmedLoading} onChange={event=>editManual({date:event.target.value})} />:<select
                     value={sessionEditor.weekly_day}
                     disabled={confirmedLoading}
                     onChange={(event) =>
@@ -927,8 +945,8 @@ export default function CoachPortal() {
                 <label> <T>{"Time"}</T> <input
                     type="time"
                     value={sessionEditor.start_time}
-                    readOnly={squareManaged||confirmedLoading}
-                    onChange={(event) =>
+                    readOnly={(squareManaged&&!isHeadCoach)||confirmedLoading}
+                    onChange={(event) => isHeadCoach?editManual({start_time:event.target.value}):
                       setSessionDraft((draft) => ({
                         ...draft,
                         start_time: event.target.value,
@@ -937,9 +955,9 @@ export default function CoachPortal() {
                   />
                 </label>
                 <label className="session-location-field"> <T>{"Location"}</T> <input
-                    value={t(sessionEditor.location)}
-                    readOnly={squareManaged||confirmedLoading}
-                    onChange={(event) =>
+                    value={isHeadCoach?sessionEditor.location:t(sessionEditor.location)}
+                    readOnly={(squareManaged&&!isHeadCoach)||confirmedLoading}
+                    onChange={(event) => isHeadCoach?editManual({location:event.target.value}):
                       setSessionDraft((draft) => ({
                         ...draft,
                         location: event.target.value,
@@ -948,19 +966,20 @@ export default function CoachPortal() {
                     placeholder="Kendall Skatepark"
                   />
                 </label>
+                {isHeadCoach&&<label><T>{'Coach'}</T><input value={headDraft.coach} maxLength={80} onChange={event=>editManual({coach:event.target.value})} readOnly={confirmedLoading} /></label>}
               </div>
               <div className="session-editor-actions">
-                <button onClick={saveNextSession} disabled={busy||squareManaged||confirmedLoading}>
+                <button onClick={saveNextSession} disabled={busy||(squareManaged&&!isHeadCoach)||confirmedLoading}>
                   <CalendarDays size={16} />{" "}
                   {t(nextSession
                     ? "Update next session"
                     : "Set next session")}
                 </button>
-                {nextSession && (
+                {(nextSession||confirmedNext?.confirmed_reviewed_at) && (
                   <button
                     className="text-button"
                     onClick={clearNextSession}
-                    disabled={busy||squareManaged||confirmedLoading}
+                    disabled={busy||(squareManaged&&!isHeadCoach)||confirmedLoading}
                   > <T>{"Clear next session"}</T> </button>
                 )}
               </div>

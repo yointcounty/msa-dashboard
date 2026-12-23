@@ -1,6 +1,15 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
+  "Updated by head coach": "Actualizado por el entrenador principal",
+  "No upcoming session is set. Please check with your coach.": "No hay una próxima sesión programada. Consulta con tu entrenador.",
+  "Head-coach manual edits are allowed. The next successful Square refresh replaces them. Saving or clearing here does not change Square appointments, credits, or charges.": "El entrenador principal puede editar manualmente. La próxima actualización correcta de Square reemplazará estos cambios. Guardar o borrar aquí no cambia citas, créditos ni cobros en Square.",
+  "Choose a future date and time before saving.": "Elige una fecha y hora futuras antes de guardar.",
+  "Manual session saved. The next successful Square refresh will replace it. No Square appointment, credit, or charge was changed.": "Sesión manual guardada. La próxima actualización correcta de Square la reemplazará. No se cambiaron citas, créditos ni cobros en Square.",
+  "Could not save. Use your head-coach account and a valid future Miami date and time.": "No se pudo guardar. Usa tu cuenta de entrenador principal y una fecha y hora futuras válidas de Miami.",
+  "Clear the portal session? Square will restore its next booking at the next successful refresh. This does not cancel in Square.": "¿Borrar la sesión del portal? Square restaurará su próxima reserva en la siguiente actualización correcta. Esto no cancela la cita en Square.",
+  "Portal session cleared. Square updates remain active. No credits or charges were changed.": "Sesión del portal borrada. Las actualizaciones de Square siguen activas. No se cambiaron créditos ni cobros.",
+  "Could not clear this session. Saved information is unchanged.": "No se pudo borrar esta sesión. La información guardada permanece intacta.",
   "Sync health": "Estado de sincronización",
   "Checking sync": "Comprobando sincronización",
   "Refreshing": "Actualizando",
