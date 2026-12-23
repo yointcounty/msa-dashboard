@@ -388,14 +388,10 @@ export default function Dashboard() {
           </div>
           <a
             className="button button-small"
-            href={
-              "sms:+17863947314?body=" +
-              encodeURIComponent(
-                (language === "es" ? "Hola JT, quisiera reservar una sesión para " : "Hi JT, I would like to book a skate session for ") +
-                  account.childName +
-                  ".",
-              )
-            }
+            href="https://book.squareup.com/appointments/hzs0x3n040vtir/location/L8RGA9FE3QGBP/services/IUTAXRSXSZYPAFROZMVLNWEX"
+            target="_blank"
+            rel="noopener noreferrer"
+            title={t("In Square, choose Member special: $40 for 60 minutes. Opens in a new tab.")}
           > <T>{"Book a session"}</T> </a>
         </header>
         <nav className="dashboard-jump-nav" aria-label={t("Dashboard sections")}>
