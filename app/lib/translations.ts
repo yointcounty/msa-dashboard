@@ -1,7 +1,7 @@
 export type Language = "en" | "es";
 // UI copy only. Never send private family records to an outside translation service.
 export const spanish: Record<string, string> = {
-  "In Square, choose Member special: $40 for 60 minutes. Opens in a new tab.": "En Square, elige Member special: $40 por 60 minutos. Se abre en otra pestaña.",
+  "Book the Member special: $40 for 60 minutes in Square. Opens in a new tab.": "Reserva Member special: $40 por 60 minutos en Square. Se abre en otra pestaña.",
   "Manual session saved until its start time, unless its linked Square appointment is canceled or rescheduled. No Square appointment, credit, or charge was changed.": "Sesión manual guardada hasta su hora de inicio, salvo que la cita vinculada de Square se cancele o reprograme. No se cambiaron citas, créditos ni cobros.",
   "Clear the portal session until its appointment time or a cancellation or reschedule of its linked Square booking? This does not cancel in Square.": "¿Borrar la sesión del portal hasta su hora o hasta que se cancele o reprograme su reserva vinculada en Square? Esto no cancela en Square.",
   "Manual edits stay until the session starts. Routine Square refreshes keep them; only a cancellation or reschedule of the linked appointment replaces them. Credits and charges are unchanged.": "Los cambios manuales se mantienen hasta que comience la sesión. Las actualizaciones habituales los conservan; solo una cancelación o reprogramación de la cita vinculada los reemplaza. No se cambian créditos ni cobros.",

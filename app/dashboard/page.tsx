@@ -388,10 +388,10 @@ export default function Dashboard() {
           </div>
           <a
             className="button button-small"
-            href="https://book.squareup.com/appointments/hzs0x3n040vtir/location/L8RGA9FE3QGBP/services/IUTAXRSXSZYPAFROZMVLNWEX"
+            href="https://book.squareup.com/appointments/hzs0x3n040vtir/location/L8RGA9FE3QGBP/services/IUTAXRSXSZYPAFROZMVLNWEX?service_id=IUTAXRSXSZYPAFROZMVLNWEX&variation_id=ZOXACGF4S6XA2R2VOPFUI4RR"
             target="_blank"
             rel="noopener noreferrer"
-            title={t("In Square, choose Member special: $40 for 60 minutes. Opens in a new tab.")}
+            title={t("Book the Member special: $40 for 60 minutes in Square. Opens in a new tab.")}
           > <T>{"Book a session"}</T> </a>
         </header>
         <nav className="dashboard-jump-nav" aria-label={t("Dashboard sections")}>
