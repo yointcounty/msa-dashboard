@@ -8,6 +8,7 @@ import FamilyFinder from "./family-finder";
 import ConfirmedNextLesson, { type ConfirmedLesson } from "../confirmed-next-lesson";
 import {useConfirmedLesson} from '../use-confirmed-lesson';
 import {confirmedSchedule,usesSquareSchedule} from '../lib/next-session';
+import SyncHealthPanel from './sync-health-panel';
 import { scheduleChanged } from "../lib/coach-workspace";
 import { filterSkills, type SkillFilter } from "../lib/skill-filters";
 import {
@@ -882,6 +883,7 @@ export default function CoachPortal() {
             <fieldset className="coach-editor-workspace" disabled={busy || savingAll || mediaBusy || loadedSkater !== selected || !selected} hidden={loadedSkater !== selected || !selected}>
             <SessionCredits key={selected} skaterId={selected} coaching />
             <ConfirmedNextLesson session={confirmedNext} />
+            <SyncHealthPanel key={selected} skaterId={selected} />
             <section id="coach-primary" className="next-session-editor">
               <div>
                 <p className="eyebrow">

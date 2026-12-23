@@ -25,7 +25,7 @@ async function refresh(){
     const data=await square(path);bookings.push(...data.bookings||[]);if(!data.cursor)break;if(cursor===data.cursor||page===99)throw new Error('Incomplete Square appointments');cursor=data.cursor;
    }
   }
-  let recurring=0,cacheHits=0;
+  let recurring=0,cacheHits=0,calendarUnmatched=0;
   if(calendar.feeds.length){
    const ids=[...new Set([...config.families.map((a:any)=>a.customer_id),...config.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
    const customers=await Promise.all(ids.map(async(id:any)=>(await square('/customers/'+encodeURIComponent(id))).customer));
@@ -33,12 +33,13 @@ async function refresh(){
     const url=new URL(feed.url);if(url.origin!=='https://calendar.google.com'||!/^\/calendar\/ical\/[^/]+\/private-[a-zA-Z0-9]+\/basic\.ics$/.test(url.pathname)||url.search)throw new Error('Invalid calendar configuration');
     let r:Response;try{r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});}catch{throw new Error('Calendar export unavailable');}if(!r.ok)throw new Error('Calendar export unavailable');
     const text=await r.text();
-    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(calendarCacheInput(text,customers,config.families,config.coaches,calendar.holds,now)))),v=>v.toString(16).padStart(2,'0')).join('');
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('sync-health-v1|'+calendarCacheInput(text,customers,config.families,config.coaches,calendar.holds,now)))),v=>v.toString(16).padStart(2,'0')).join('');
     const {data:cached,error:readError}=await db.rpc('msa_square_next_calendar_cache',{p_action:'get',p_coach:feed.coach});if(readError)throw new Error('Calendar cache unavailable');
-    if(cached.digest===digest){cacheHits++;return cached.bookings;}
+    if(cached.digest===digest){cacheHits++;calendarUnmatched+=Number(cached.unmatched||0);return cached.bookings;}
     const previous=[...new Map([...ledger.bookings,...cached.bookings||[]].map((b:any)=>[b.id,b])).values()];
-    const rows=calendarBookings(text,feed,customers,ledger.accounts,config.coaches,calendar.holds,previous,now).bookings;
-    const {error:saveError}=await db.rpc('msa_square_next_calendar_cache',{p_action:'save',p_coach:feed.coach,p_digest:digest,p_bookings:rows});if(saveError)throw new Error('Calendar cache unavailable');
+    const parsed=calendarBookings(text,feed,customers,ledger.accounts,config.coaches,calendar.holds,previous,now);calendarUnmatched+=parsed.unmatched;
+    const rows=parsed.bookings;
+    const {error:saveError}=await db.rpc('msa_square_next_calendar_cache',{p_action:'save',p_coach:feed.coach,p_digest:digest,p_bookings:rows,p_unmatched:parsed.unmatched});if(saveError)throw new Error('Calendar cache unavailable');
     return rows;
    }));
    for(const rows of exports){bookings.push(...rows);recurring+=rows.length;}
@@ -46,7 +47,7 @@ async function refresh(){
   const events=await live('events');
   const projection=nextLessons(config.families,mergeLiveBookings(bookings,events.bookings),config.coaches,Date.now());
   await rpc('msa_square_server_next_lessons','commit',{rows:projection.rows});
-  const summary={families:projection.rows.length,next_sessions:projection.rows.filter((r:any)=>r.confirmed_next_at).length,recurring,calendar_cache_hits:cacheHits,coach_reviews:projection.review.length};
+  const summary={families:projection.rows.length,next_sessions:projection.rows.filter((r:any)=>r.confirmed_next_at).length,recurring,calendar_cache_hits:cacheHits,calendar_unmatched:calendarUnmatched,coach_reviews:projection.review.length,session_reviews:projection.review};
   await live('finish',{id:run.id,status:'success',summary});return {status:'success',...summary};
  }catch{await live('finish',{id:run.id,status:'failed',summary:{error:'Session refresh failed; last saved session details preserved.'}});throw new Error('Session refresh unavailable');}
 }

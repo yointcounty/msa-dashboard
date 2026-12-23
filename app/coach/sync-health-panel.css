@@ -1,0 +1,16 @@
+.coach-sync-health{margin:14px 0;border:1px solid #b8c3b3;border-radius:8px;background:var(--paper,#fafcf7);color:var(--ink,#15251b);font-size:13px;overflow:hidden}
+.coach-sync-health>summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;cursor:pointer;font-weight:800;list-style:none}
+.coach-sync-health>summary::after{content:'⌄'}
+.coach-sync-health[open]>summary::after{content:'⌃'}
+.coach-sync-health summary small{margin-left:auto;font-weight:600;color:#386846}
+.sync-health-body{padding:0 16px 15px;line-height:1.5}
+.sync-health-body p{margin:9px 0}
+.sync-health-body dl{margin:12px 0}
+.sync-health-body dl>div{display:flex;justify-content:space-between;gap:16px;padding:5px 0;flex-wrap:wrap}
+.sync-health-body dd{margin:0;font-weight:600}
+.sync-health-families{max-height:200px;overflow-y:auto;border-block:1px solid #d1d9cb;margin:14px 0;overscroll-behavior:contain}
+.sync-health-families>div{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid #e2e7dd}
+.sync-health-families span,.sync-health-body>small{font-size:11px;color:#59665b}
+.coach-sync-health .sync-health-warning{color:#9a4d14}
+.sync-health-body>button{padding:11px 16px;border:1px solid var(--ink,#15251b);border-radius:5px;background:var(--green,#c4ef9b);color:var(--ink,#15251b);font:inherit;font-weight:800;cursor:pointer}
+.sync-health-body>button:disabled{opacity:.6;cursor:wait}
