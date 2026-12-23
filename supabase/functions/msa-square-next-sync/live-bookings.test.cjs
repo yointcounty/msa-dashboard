@@ -1,6 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript');
 const lib={};new Function('exports',ts.transpileModule(fs.readFileSync(__dirname+'/live-bookings.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText)(lib);
 const b={id:'a',customer_id:'family',version:2,start_at:'2026-12-26T14:00Z',status:'ACCEPTED',updated_at:'2026-12-22T14:00Z'};
+test('retention evidence contains booking identity and recurring occurrence but no notes or financial data',()=>{assert.deepEqual(lib.bookingObservations([{...b,calendar_key:'coach:series:occurrence',notes:'private',amount:100}]),[{id:b.id,customer_id:b.customer_id,start_at:b.start_at,status:b.status,calendar_key:'coach:series:occurrence'}]);});
 test('newer cancellation overrides stale accepted API response',()=>assert.equal(lib.mergeLiveBookings([b],[{...b,version:3,status:'CANCELLED_BY_CUSTOMER'}])[0].status,'CANCELLED_BY_CUSTOMER'));
 test('reschedule uses new time and coach with no duplicate booking',()=>{const moved={...b,version:3,start_at:'2026-12-28T15:00Z',appointment_segments:[{team_member_id:'new'}]};assert.deepEqual(lib.mergeLiveBookings([b],[moved]),[moved]);});
 test('out-of-order older event cannot resurrect canceled booking',()=>{const canceled={...b,version:4,status:'CANCELLED_BY_SELLER'};assert.deepEqual(lib.mergeLiveBookings([canceled],[b]),[canceled]);});

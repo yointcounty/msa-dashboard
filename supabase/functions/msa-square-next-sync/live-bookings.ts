@@ -17,6 +17,7 @@ export function mergeLiveBookings(current:any[],events:any[]){
  }
  return [...result.values()];
 }
+export function bookingObservations(bookings:any[]){return bookings.map(b=>({id:b.id,customer_id:b.customer_id,start_at:b.start_at,status:b.status,calendar_key:b.calendar_key}));}
 // Google regenerates DTSTAMP on export. Ignore that non-booking timestamp, but
 // retain DTSTART/EXDATE/STATUS/notes so a cancellation or move invalidates cache.
 export function calendarCacheInput(text:string,customers:any[],families:any[],coaches:any[],holds:any[],now:number){

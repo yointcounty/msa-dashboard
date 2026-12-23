@@ -2,7 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.112.1";
 import {purchaseCredits,reconcile,isCanceled} from './square-credit-core.ts';
 import {nextLessons} from './square-next-lesson.ts';
 import {calendarBookings} from './square-calendar.ts';
-import {mergeLiveBookings} from '../msa-square-next-sync/live-bookings.ts';
+import {mergeLiveBookings,bookingObservations} from '../msa-square-next-sync/live-bookings.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 async function rpc(name:string,action:string,payload:Record<string,unknown>={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Storage '+error.code);return data;}
 const job=(a:string,p:Record<string,unknown>={})=>rpc('msa_square_server_job',a,p);
@@ -63,8 +63,9 @@ Deno.serve(async(req:Request)=>{
   // Independent display projection: includes mapped families even if credit sync is paused.
   // Use only this successful, fully paginated Square response, never stale cached bookings.
   const liveEvents=await rpc('msa_square_server_live','events');
-  const next=nextLessons(nextConfig.families,mergeLiveBookings(currentBookings,liveEvents.bookings),nextConfig.coaches,Date.now());
-  await rpc('msa_square_server_next_lessons','commit',{rows:next.rows});
+  const currentNextBookings=mergeLiveBookings(currentBookings,liveEvents.bookings);
+  const next=nextLessons(nextConfig.families,currentNextBookings,nextConfig.coaches,Date.now());
+  await rpc('msa_square_server_next_lessons','commit',{rows:next.rows,observed_bookings:bookingObservations(currentNextBookings)});
   for(const item of next.review)await ledger('review',item);
   await ledger('sources',{bookings:currentBookings});
   // Cached bookings do not disappear when they fall outside the rolling API window.

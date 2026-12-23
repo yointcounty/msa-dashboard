@@ -1,7 +1,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.112.1';
 import {nextLessons} from '../msa-square-sync/square-next-lesson.ts';
 import {calendarBookings} from '../msa-square-sync/square-calendar.ts';
-import {verifySquare,mergeLiveBookings,calendarCacheInput} from './live-bookings.ts';
+import {verifySquare,mergeLiveBookings,calendarCacheInput,bookingObservations} from './live-bookings.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 const notification='https://epanlocaznmaydpnzomr.supabase.co/functions/v1/msa-square-next-sync';
 async function rpc(name:string,action:string,payload:any={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Session storage unavailable');return data;}
@@ -45,8 +45,9 @@ async function refresh(){
    for(const rows of exports){bookings.push(...rows);recurring+=rows.length;}
   }
   const events=await live('events');
-  const projection=nextLessons(config.families,mergeLiveBookings(bookings,events.bookings),config.coaches,Date.now());
-  await rpc('msa_square_server_next_lessons','commit',{rows:projection.rows});
+  const current=mergeLiveBookings(bookings,events.bookings);
+  const projection=nextLessons(config.families,current,config.coaches,Date.now());
+  await rpc('msa_square_server_next_lessons','commit',{rows:projection.rows,observed_bookings:bookingObservations(current)});
   const summary={families:projection.rows.length,next_sessions:projection.rows.filter((r:any)=>r.confirmed_next_at).length,recurring,calendar_cache_hits:cacheHits,calendar_unmatched:calendarUnmatched,coach_reviews:projection.review.length,session_reviews:projection.review};
   await live('finish',{id:run.id,status:'success',summary});return {status:'success',...summary};
  }catch{await live('finish',{id:run.id,status:'failed',summary:{error:'Session refresh failed; last saved session details preserved.'}});throw new Error('Session refresh unavailable');}

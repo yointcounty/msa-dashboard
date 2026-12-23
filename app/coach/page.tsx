@@ -511,7 +511,7 @@ export default function CoachPortal() {
       if(!headDraft.date||!headDraft.start_time){setMessage(t('Choose a future date and time before saving.'));return;}
       setBusy(true);
       try{const {error}=await supabase.rpc('head_coach_next_session',{p_skater_id:selected,p_action:'save',p_date:headDraft.date,p_time:headDraft.start_time,p_coach:headDraft.coach,p_location:headDraft.location,p_title:headDraft.title});if(error)throw error;
-       setManualDraft(null);setSessionDraft(d=>({...d,title:headDraft.title}));setNextSession(s=>s?{...s,title:headDraft.title}:s);refreshConfirmed();setMessage(t('Manual session saved. The next successful Square refresh will replace it. No Square appointment, credit, or charge was changed.'));
+       setManualDraft(null);setSessionDraft(d=>({...d,title:headDraft.title}));setNextSession(s=>s?{...s,title:headDraft.title}:s);refreshConfirmed();setMessage(t('Manual session saved until its start time, unless its linked Square appointment is canceled or rescheduled. No Square appointment, credit, or charge was changed.'));
       }catch{setMessage(t('Could not save. Use your head-coach account and a valid future Miami date and time.'));}finally{setBusy(false);}return;
     }
     if (
@@ -559,7 +559,7 @@ export default function CoachPortal() {
   }
   async function clearNextSession() {
     if(isHeadCoach){
-      if(!window.confirm(t('Clear the portal session? Square will restore its next booking at the next successful refresh. This does not cancel in Square.')))return;
+      if(!window.confirm(t('Clear the portal session until its appointment time or a cancellation or reschedule of its linked Square booking? This does not cancel in Square.')))return;
       setBusy(true);try{const {error}=await supabase.rpc('head_coach_next_session',{p_skater_id:selected,p_action:'clear'});if(error)throw error;setManualDraft(null);refreshConfirmed();setMessage(t('Portal session cleared. Square updates remain active. No credits or charges were changed.'));}catch{setMessage(t('Could not clear this session. Saved information is unchanged.'));}finally{setBusy(false);}return;
     }
     if (
@@ -907,7 +907,7 @@ export default function CoachPortal() {
                 <p className="eyebrow">
                   <span /> <T>{"Next session"}</T> </p>
                 <EditableText as="h2" contentKey="coach.text.15" label={"NEXT SESSION"}>{"NEXT SESSION"}</EditableText>
-                {isHeadCoach?<p>{t('Head-coach manual edits are allowed. The next successful Square refresh replaces them. Saving or clearing here does not change Square appointments, credits, or charges.')}</p>:squareManaged?<p>{t("Managed in Square. Cancel or reschedule there; both portal views update automatically.")}</p>:<EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>}
+                {isHeadCoach?<p>{t('Manual edits stay until the session starts. Routine Square refreshes keep them; only a cancellation or reschedule of the linked appointment replaces them. Credits and charges are unchanged.')}</p>:squareManaged?<p>{t("Managed in Square. Cancel or reschedule there; both portal views update automatically.")}</p>:<EditableText as="p" contentKey="coach.text.16" label={"Set the family’s next session."}>{"Set the family’s next session. Parents see the update in their portal immediately."}</EditableText>}
               </div>
               <div className="session-editor-fields">
                 <label> <T>{"Title"}</T> <input
