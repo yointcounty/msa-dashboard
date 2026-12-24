@@ -898,10 +898,11 @@ export default function CoachPortal() {
             </section>
             {selected && loadedSkater !== selected && <p role="status" className="coach-load-status">{t(recordError ? "Family records could not load. Editing is paused to protect saved information. Please retry." : "Loading this family's records…")} <button type="button" onClick={() => void loadProgress().catch(() => setRecordError(true))}>{t("Try again")}</button></p>}
             {!selected && <p>{t("Choose a family with a linked skater to edit skills and schedules.")}</p>}
-            <fieldset className="coach-editor-workspace" disabled={busy || savingAll || mediaBusy || loadedSkater !== selected || !selected} hidden={loadedSkater !== selected || !selected}>
-            <SessionCredits key={selected} skaterId={selected} coaching />
+            {activeSkater && loadedSkater === activeSkater.id && (
+            <fieldset key={activeSkater.id} className="coach-editor-workspace" disabled={busy || savingAll || mediaBusy}>
+            <SessionCredits skaterId={activeSkater.id} coaching />
             <ConfirmedNextLesson session={confirmedNext} />
-            <SyncHealthPanel key={selected} skaterId={selected} />
+            <SyncHealthPanel skaterId={activeSkater.id} />
             <section id="coach-primary" className="next-session-editor">
               <div>
                 <p className="eyebrow">
@@ -1115,6 +1116,7 @@ export default function CoachPortal() {
               </div>
             </section>
             </fieldset>
+            )}
           </>
         )}
         <section className="account-controls">
