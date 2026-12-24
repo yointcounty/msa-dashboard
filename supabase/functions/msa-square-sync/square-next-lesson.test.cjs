@@ -30,6 +30,35 @@ test('unknown or ambiguous location stays empty for the Ask us display fallback'
  for(const seller_note of ['', 'Location to be decided', 'Haulover or Kendall Skatepark'])assert.equal(result([{...b,seller_note}]).rows[0].confirmed_location,'');
 });
 
+test('Square item notes outrank a same-time recurring calendar copy', () => {
+ const copy = {...b, id: 'a-calendar', calendar_recurring: true, seller_note: ''};
+ const square = {...b, seller_note: 'Westwind Lakes park with Nicole'};
+ const later = {...square, id: 'later', start_at: '2026-12-21T15:00Z', seller_note: 'Haulover with Andrew'};
+ const row = result([copy, later, square]).rows[0];
+ assert.equal(row.confirmed_booking_id, b.id);
+ assert.equal(row.confirmed_next_at, b.start_at);
+ assert.equal(row.confirmed_coach, 'Nicole');
+ assert.equal(row.confirmed_location, 'Westwind Lakes Park');
+});
+
+test('location and assigned coach labels take precedence over a paired coach', () => {
+ const staff = {...b, id: 'staff', customer_id: 'coach-andrew', seller_note: 'Thomas'};
+ const row = result([staff, {...b, seller_note: 'Location: West Wind Lakes Park\nCoach assigned: Nicole\nPrevious session at Haulover'}]).rows[0];
+ assert.equal(row.confirmed_coach, 'Nicole');
+ assert.equal(row.confirmed_location, 'Westwind Lakes Park');
+});
+
+test('a note listing two possible coaches calls for review', () => {
+ const projection = result([{...b, seller_note: 'Westwind Lakes Park with Nicole or Andrew'}]);
+ assert.equal(projection.rows[0].confirmed_coach, '');
+ assert.equal(projection.review.length, 1);
+});
+
+test('an informal note about a person’s parent does not assign that person as coach', () => {
+ const row = result([{...b, seller_note: 'Confirm with Nicole’s mom'}]).rows[0];
+ assert.equal(row.confirmed_coach, 'Chris');
+});
+
 test('cancellations and reschedules stay isolated across all eight linked families',()=>{
  const all=Array.from({length:8},(_,i)=>({skater_id:'skater-'+i,customer_id:'parent-'+i,name:'Skater '+i}));
  const input=all.map((f,i)=>({...b,id:'booking-'+i,customer_id:f.customer_id,version:1}));
