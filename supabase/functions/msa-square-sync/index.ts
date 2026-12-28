@@ -3,6 +3,7 @@ import {purchaseCredits,reconcile,isCanceled} from './square-credit-core.ts';
 import {nextLessons} from './square-next-lesson.ts';
 import {calendarBookings} from './square-calendar.ts';
 import {mergeLiveBookings,bookingObservations} from '../msa-square-next-sync/live-bookings.ts';
+import {squareCustomerLinks} from './square-customer-links.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 async function rpc(name:string,action:string,payload:Record<string,unknown>={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Storage '+error.code);return data;}
 const job=(a:string,p:Record<string,unknown>={})=>rpc('msa_square_server_job',a,p);
@@ -40,10 +41,11 @@ Deno.serve(async(req:Request)=>{
   for(let from=start;from<end;from+=30*86400000){const to=Math.min(end,from+30*86400000);bookings.push(...await list(`/bookings?limit=100&start_at_min=${encodeURIComponent(new Date(from).toISOString())}&start_at_max=${encodeURIComponent(new Date(to).toISOString())}`,'bookings'));}
   const calendarConfig=await rpc('msa_square_server_calendar','config');
   const nextConfig=await rpc('msa_square_server_next_lessons','config');
+  const customerIds=[...new Set([...config.accounts.map((a:any)=>a.customer_id),...nextConfig.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
+  const customerLinks=squareCustomerLinks(await Promise.all(customerIds.map(async(id:any)=>({requestedId:id,customer:(await square(`/customers/${encodeURIComponent(id)}`)).customer}))));
   let recurringCount=0,calendarReviews=0;
   if(calendarConfig.feeds.length){
-   const customerIds=[...new Set([...config.accounts.map((a:any)=>a.customer_id),...nextConfig.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
-   const customers=[];for(const id of customerIds){const result=await square(`/customers/${encodeURIComponent(id as string)}`);if(result.customer)customers.push(result.customer);}
+   const customers=customerLinks.customers;
    for(const feed of calendarConfig.feeds){
     const url=new URL(feed.url);if(url.origin!=='https://calendar.google.com'||!/^\/calendar\/ical\/[^/]+\/private-[a-zA-Z0-9]+\/basic\.ics$/.test(url.pathname)||url.search)throw new Error('Invalid calendar feed configuration');
     let response:Response;try{response=await fetch(url,{signal:AbortSignal.timeout(20000),redirect:'error'});}catch{throw new Error('Calendar export unavailable');}if(!response.ok)throw new Error('Calendar export unavailable');
@@ -53,7 +55,7 @@ Deno.serve(async(req:Request)=>{
     bookings.push(...imported.bookings);recurringCount+=imported.bookings.length;calendarReviews+=imported.unmatched;
    }
   }
-  const currentBookings=[...new Map(bookings.map(b=>[b.id,b])).values()];
+  const currentBookings=customerLinks.bookings([...new Map(bookings.map(b=>[b.id,b])).values()]);
   if(preview){
    const latest=new Map(config.bookings.map((b:any)=>[b.id,b]));for(const b of currentBookings)latest.set(b.id,b);
    const projected=config.accounts.filter((a:any)=>a.enabled).map((a:any)=>{const grants=config.grants.filter((g:any)=>g.skater_id===a.skater_id).reduce((n:number,g:any)=>n+g.credits,0);const r=reconcile(a,[...latest.values()] as any[],grants,Date.now());return {skater_id:a.skater_id,available:r.available,reserved:r.reserved,reviews:r.review.length};});
@@ -63,7 +65,7 @@ Deno.serve(async(req:Request)=>{
   // Independent display projection: includes mapped families even if credit sync is paused.
   // Use only this successful, fully paginated Square response, never stale cached bookings.
   const liveEvents=await rpc('msa_square_server_live','events');
-  const currentNextBookings=mergeLiveBookings(currentBookings,liveEvents.bookings);
+  const currentNextBookings=mergeLiveBookings(currentBookings,customerLinks.bookings(liveEvents.bookings));
   const next=nextLessons(nextConfig.families,currentNextBookings,nextConfig.coaches,Date.now());
   await rpc('msa_square_server_next_lessons','commit',{rows:next.rows,observed_bookings:bookingObservations(currentNextBookings)});
   for(const item of next.review)await ledger('review',item);
@@ -77,13 +79,13 @@ Deno.serve(async(req:Request)=>{
   const candidates=new Map<string,{customer_id:string;source_ref:string;paid_amount?:number;invoice_paid?:boolean;installment_plan?:boolean}>();
   const invoiceOrders=new Map(invoices.filter((i:any)=>i.order_id).map((i:any)=>[i.order_id,i]));
   for(const i of invoices){
-   if(i.status==='PAID'&&i.order_id&&!accounted.has(i.order_id))candidates.set(i.order_id,{customer_id:i.primary_recipient?.customer_id,source_ref:`Invoice ${i.invoice_number}`,invoice_paid:true,installment_plan:(i.payment_requests||[]).length>1});
+   if(i.status==='PAID'&&i.order_id&&!accounted.has(i.order_id))candidates.set(i.order_id,{customer_id:customerLinks.resolve(i.primary_recipient?.customer_id)!,source_ref:`Invoice ${i.invoice_number}`,invoice_paid:true,installment_plan:(i.payment_requests||[]).length>1});
   }
   const since=new Date(Math.min(...config.accounts.map((a:any)=>Date.parse(a.anchor_at)))).toISOString();
   const payments=await list(`/payments?begin_time=${encodeURIComponent(since)}&limit=100`,'payments');
   for(const p of payments){
    if(p.status!=='COMPLETED'||!p.order_id||accounted.has(p.order_id)||candidates.has(p.order_id)||invoiceOrders.has(p.order_id))continue;
-   candidates.set(p.order_id,{customer_id:p.customer_id,source_ref:`Payment ${p.id}`,paid_amount:Number(p.amount_money?.amount||0)-Number(p.refunded_money?.amount||0)});
+   candidates.set(p.order_id,{customer_id:customerLinks.resolve(p.customer_id)!,source_ref:`Payment ${p.id}`,paid_amount:Number(p.amount_money?.amount||0)-Number(p.refunded_money?.amount||0)});
   }
   let reviews=0,changes=0;
   for(const i of invoices){
@@ -97,7 +99,7 @@ Deno.serve(async(req:Request)=>{
   for(const [id,source] of candidates){
    if(grants.has(id))continue;
    const {order}=await square(`/orders/${encodeURIComponent(id)}`);
-   const customer=source.customer_id||order?.customer_id;
+   const customer=source.customer_id||customerLinks.resolve(order?.customer_id);
    const account=config.accounts.find((a:any)=>a.customer_id===customer);
    if(!account)continue;
    const credits=!source.installment_plan&&(source.invoice_paid||Number(order?.total_money?.amount||0)>0&&Number(source.paid_amount||0)>=Number(order.total_money.amount))?purchaseCredits(order):null;

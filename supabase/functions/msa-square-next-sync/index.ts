@@ -2,6 +2,7 @@ import {createClient} from 'npm:@supabase/supabase-js@2.112.1';
 import {nextLessons} from '../msa-square-sync/square-next-lesson.ts';
 import {calendarBookings} from '../msa-square-sync/square-calendar.ts';
 import {verifySquare,mergeLiveBookings,calendarCacheInput,bookingObservations} from './live-bookings.ts';
+import {squareCustomerLinks} from '../msa-square-sync/square-customer-links.ts';
 const db=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,{auth:{persistSession:false,autoRefreshToken:false}});
 const notification='https://epanlocaznmaydpnzomr.supabase.co/functions/v1/msa-square-next-sync';
 async function rpc(name:string,action:string,payload:any={}){const {data,error}=await db.rpc(name,{p_action:action,p_payload:payload});if(error)throw new Error('Session storage unavailable');return data;}
@@ -26,9 +27,10 @@ async function refresh(){
    }
   }
   let recurring=0,cacheHits=0,calendarUnmatched=0;
+  const ids=[...new Set([...config.families.map((a:any)=>a.customer_id),...config.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
+  const customerLinks=squareCustomerLinks(await Promise.all(ids.map(async(id:any)=>({requestedId:id,customer:(await square('/customers/'+encodeURIComponent(id))).customer}))));
   if(calendar.feeds.length){
-   const ids=[...new Set([...config.families.map((a:any)=>a.customer_id),...config.coaches.map((c:any)=>c.square_customer_id).filter(Boolean)])];
-   const customers=await Promise.all(ids.map(async(id:any)=>(await square('/customers/'+encodeURIComponent(id))).customer));
+   const customers=customerLinks.customers;
    const exports=await Promise.all(calendar.feeds.map(async(feed:any)=>{
     const url=new URL(feed.url);if(url.origin!=='https://calendar.google.com'||!/^\/calendar\/ical\/[^/]+\/private-[a-zA-Z0-9]+\/basic\.ics$/.test(url.pathname)||url.search)throw new Error('Invalid calendar configuration');
     let r:Response;try{r=await fetch(url,{redirect:'error',signal:AbortSignal.timeout(15000)});}catch{throw new Error('Calendar export unavailable');}if(!r.ok)throw new Error('Calendar export unavailable');
@@ -45,7 +47,7 @@ async function refresh(){
    for(const rows of exports){bookings.push(...rows);recurring+=rows.length;}
   }
   const events=await live('events');
-  const current=mergeLiveBookings(bookings,events.bookings);
+  const current=mergeLiveBookings(customerLinks.bookings(bookings),customerLinks.bookings(events.bookings));
   const projection=nextLessons(config.families,current,config.coaches,Date.now());
   await rpc('msa_square_server_next_lessons','commit',{rows:projection.rows,observed_bookings:bookingObservations(current)});
   const summary={families:projection.rows.length,next_sessions:projection.rows.filter((r:any)=>r.confirmed_next_at).length,recurring,calendar_cache_hits:cacheHits,calendar_unmatched:calendarUnmatched,coach_reviews:projection.review.length,session_reviews:projection.review};

@@ -1,7 +1,7 @@
-export type Booking = { id:string; customer_id:string; status:string; start_at:string; created_at:string; updated_at?:string; version?:number; appointment_segments?:{service_variation_id:string;duration_minutes?:number}[] };
+export type Booking = { id:string; customer_id:string; status:string; start_at:string; created_at:string; updated_at?:string; version?:number; calendar_recurring?:boolean; calendar_key?:string; appointment_segments?:{service_variation_id:string;duration_minutes?:number}[] };
 export type Account = {skater_id:string;customer_id:string;anchor_at:string;anchor_available:number;anchor_reserved:number;expected_version:number;enabled:boolean;valid_until?:string;baseline_bookings:{id:string;kind:'reserved'|'used';credits?:number;excused?:boolean;excuse_reason?:string}[]};
 export const PRIVATE_SERVICES = new Set(['JTDD3A3ZVAVP645PAO7DKCKG','HQ3EBOV4RNQFR2BOVIJG4X42','NEEV7MJ76FULH6DSIHQQWBJ3','ZOXACGF4S6XA2R2VOPFUI4RR']);
-const CREDIT_PACKAGES:Record<string,number>={JTDD3A3ZVAVP645PAO7DKCKG:1,HQ3EBOV4RNQFR2BOVIJG4X42:1,NEEV7MJ76FULH6DSIHQQWBJ3:1,I3GBJ5AIVPHU2CKPE4J3IQA5:2,HBROVNNJDQOLC7XOYV7FYO5U:4,ZWKLG4GERXSSKZTCRF7P6IP2:4};
+const CREDIT_PACKAGES:Record<string,number>={JTDD3A3ZVAVP645PAO7DKCKG:1,HQ3EBOV4RNQFR2BOVIJG4X42:1,NEEV7MJ76FULH6DSIHQQWBJ3:1,ZOXACGF4S6XA2R2VOPFUI4RR:1,I3GBJ5AIVPHU2CKPE4J3IQA5:2,HBROVNNJDQOLC7XOYV7FYO5U:4,ZWKLG4GERXSSKZTCRF7P6IP2:4};
 export function purchaseCredits(order:any):number|null {
  if(!order?.line_items?.length)return null;
  // An installment/partial payment must never grant a full package repeatedly.
@@ -28,8 +28,21 @@ export function reconcile(account:Account,bookings:Booking[],granted:number,now:
  const baseline=new Map(account.baseline_bookings.map(x=>[x.id,x]));
  const excused=new Set(account.baseline_bookings.filter(x=>x.excused===true).map(x=>x.id));
  const review:{key:string;reason:string}[]=[];
- const sources:{id:string;status:string;credits:number}[]=[];
+ const sources:{id:string;status:string;credits:number;replaces_booking_id?:string}[]=[];
+ const transferredFrom=new Map<string,string>();
  const unique=[...new Map(bookings.filter(b=>b.customer_id===account.customer_id).map(b=>[b.id,b])).values()];
+ // A recurring occurrence can become a standalone Square booking without being
+ // a canceled lesson. Carry the opening hold only across an unambiguous, exact
+ // customer/time/duration match; honored cancellations always remain excused.
+ for(const entry of account.baseline_bookings){
+  if(entry.kind!=='reserved'||entry.excused)continue;
+  const old=unique.find(b=>b.id===entry.id);
+  if(!old?.calendar_recurring||!old.calendar_key||old.status!=='CANCELLED_BY_CALENDAR')continue;
+  const peers=account.baseline_bookings.filter(e=>e.kind==='reserved'&&!e.excused&&unique.some(b=>b.id===e.id&&b.calendar_recurring&&b.status==='CANCELLED_BY_CALENDAR'&&Date.parse(b.start_at)===Date.parse(old.start_at)));
+  const replacements=unique.filter(b=>!b.calendar_recurring&&b.status==='ACCEPTED'&&!baseline.has(b.id)&&Date.parse(b.created_at)<Date.parse(account.anchor_at)&&Date.parse(b.start_at)===Date.parse(old.start_at)&&bookingCredits(b)===(entry.credits??1)&&bookingCredits(old)===(entry.credits??1));
+  if(replacements.length===1&&peers.length===1){baseline.delete(entry.id);baseline.set(replacements[0].id,{...entry,id:replacements[0].id});transferredFrom.set(replacements[0].id,entry.id);}
+  else if(replacements.length>1||replacements.length&&peers.length>1)review.push({key:entry.id,reason:'Recurring-to-standalone session transfer is ambiguous and needs coach review.'});
+ }
  const end=(b:Booking)=>Date.parse(b.start_at)+(b.appointment_segments||[]).reduce((sum,s)=>sum+(s.duration_minutes||0),0)*60000;
  // Release existing holds first; cancellation always wins, even after the session date.
  for(const b of unique){
@@ -56,6 +69,7 @@ export function reconcile(account:Account,bookings:Booking[],granted:number,now:
   available-=credits;if(end(b)>now)reserved+=credits;
   sources.push({id:b.id,status:end(b)>now?'reserved':'used',credits});
  }
+ for(const source of sources){const previous=transferredFrom.get(source.id);if(previous)source.replaces_booking_id=previous;}
  if(available<0||reserved<0)throw new Error('Opening reservation mismatch');
  return {available,reserved,review,sources};
 }
